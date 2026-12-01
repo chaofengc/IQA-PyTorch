@@ -49,21 +49,26 @@ class QAlign(nn.Module):
     Args:
         dtype (str): Inference precision mode. Supported values are
             ``'fp16'``, ``'4bit'``, and ``'8bit'``.
+        pretrained_model_path (str | None): Optional local checkpoint directory
+            or Hugging Face repository ID overriding ``'q-future/one-align'``.
 
     Notes:
         The current preprocessing path supports batch size ``1``.
     """
 
-    def __init__(self, dtype='fp16') -> None:
+    def __init__(self, dtype='fp16', pretrained_model_path=None) -> None:
         """Initialize the qalign and configure its layers, parameters, and optional pretrained state.
 
         Args:
             dtype: Floating-point data type used to load or execute the model.
+            pretrained_model_path: Optional local checkpoint directory or
+                repository ID overriding ``'q-future/one-align'``.
         """
         super().__init__()
 
         self.dtype = dtype
         self.model_dtype = self._get_model_dtype(dtype)
+        model_path = pretrained_model_path or 'q-future/one-align'
 
         assert dtype in ['fp16', '4bit', '8bit'], (
             f"Invalid dtype {dtype}. Choose from 'fp16', '4bit', or '8bit'."
@@ -99,13 +104,13 @@ class QAlign(nn.Module):
                 'ignore',
                 message=r"The following generation flags are not valid and may be ignored: .*",
             )
-            self.model = MPLUGOwl2LlamaForCausalLM.from_pretrained('q-future/one-align', **model_kwargs)
+            self.model = MPLUGOwl2LlamaForCausalLM.from_pretrained(model_path, **model_kwargs)
         if getattr(self.model, 'generation_config', None) is not None:
             gen_cfg = self.model.generation_config
             if not getattr(gen_cfg, 'do_sample', False):
                 gen_cfg.temperature = None
                 gen_cfg.top_p = None
-        self.image_processor = CLIPImageProcessor.from_pretrained('q-future/one-align', trust_remote_code=True)
+        self.image_processor = CLIPImageProcessor.from_pretrained(model_path, trust_remote_code=True)
 
     @staticmethod
     def _get_model_dtype(dtype):
