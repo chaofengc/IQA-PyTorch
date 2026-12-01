@@ -232,4 +232,4 @@ class HyperNet(nn.Module):
             results = self.forward_patch(crops)
             results = results.reshape(b, self.num_crop, -1).mean(dim=1)
 
-        return results.unsqueeze(-1)
+        return results
