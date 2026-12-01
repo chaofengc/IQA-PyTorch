@@ -302,7 +302,7 @@ DEFAULT_CONFIGS = OrderedDict(
             'score_range': '~0, ~100',
         },
         'musiq-ava': {
-            'metric_opts': {'type': 'MUSIQ', 'pretrained': 'ava'},
+            'metric_opts': {'type': 'MUSIQ', 'pretrained': 'ava', 'num_class': 10},
             'metric_mode': 'NR',
             'score_range': '1, 10',
         },
