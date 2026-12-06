@@ -339,8 +339,9 @@ class MPLUGOwl2LlamaForCausalLM(LlamaForCausalLM, MPLUGOwl2MetaForCausalLM):
         super(LlamaForCausalLM, self).__init__(config)
         self.model = MPLUGOwl2LlamaModel(config)
         
-        self.tokenizer = LlamaTokenizer.from_pretrained("q-future/one-align", trust_remote_code=True)
-        self.image_processor = CLIPImageProcessor.from_pretrained("q-future/one-align", trust_remote_code=True)
+        pretrained_path = getattr(config, "_name_or_path", None) or "q-future/one-align"
+        self.tokenizer = LlamaTokenizer.from_pretrained(pretrained_path, trust_remote_code=True)
+        self.image_processor = CLIPImageProcessor.from_pretrained(pretrained_path, trust_remote_code=True)
 
         self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
         # id_[-1] (was id_[1]): newer LlamaTokenizer no longer prepends a BOS token,

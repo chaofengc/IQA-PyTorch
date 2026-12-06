@@ -68,9 +68,11 @@ class QReAlign(nn.Module):
         dtype (str): torch dtype passed to ``from_pretrained`` (default ``'auto'``
             -> bfloat16 weights).
         task (str): default scoring task, ``'quality'`` (IQA) or ``'aesthetic'`` (IAA).
+        pretrained_model_path (str | None): optional local checkpoint folder or
+            HuggingFace repo id overriding ``model``.
     """
 
-    def __init__(self, model="mini", dtype="auto", task="quality"):
+    def __init__(self, model="mini", dtype="auto", task="quality", pretrained_model_path=None):
         """Load a Q-ReAlign checkpoint and prepare its discrete score levels.
 
         Args:
@@ -79,6 +81,8 @@ class QReAlign(nn.Module):
             dtype (str or torch.dtype): Weight dtype accepted by Transformers'
                 ``from_pretrained``.
             task (str): Default prompt family; must be a key in ``TASKS``.
+            pretrained_model_path (str | None): Optional local checkpoint directory
+                or repository ID overriding ``model``.
         """
         super().__init__()
         # Make qwen3_5 loadable (native on transformers>=5.2; vendored shim on 5.0/5.1).
@@ -90,7 +94,7 @@ class QReAlign(nn.Module):
         compat.ensure_qwen3_5()
 
         self.default_task = task
-        repo = MODELS.get(model, model)
+        repo = pretrained_model_path or MODELS.get(model, model)
 
         from transformers import AutoModelForImageTextToText
 

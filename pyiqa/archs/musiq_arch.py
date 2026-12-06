@@ -542,10 +542,11 @@ class MUSIQ(nn.Module):
 
         # set num_class to 10 if pretrained model used AVA dataset
         # if not specified pretrained dataset, use AVA for default
-        if pretrained_model_path is None and pretrained:
+        if pretrained:
             url_key = 'ava' if isinstance(pretrained, bool) else pretrained
             num_class = 10 if url_key == 'ava' else num_class
-            pretrained_model_path = default_model_urls[url_key]
+            if pretrained_model_path is None:
+                pretrained_model_path = default_model_urls[url_key]
 
         self.conv_root = StdConv(3, resnet_token_dim, 7, 2, bias=False)
         self.gn_root = nn.GroupNorm(32, resnet_token_dim, eps=1e-6)
