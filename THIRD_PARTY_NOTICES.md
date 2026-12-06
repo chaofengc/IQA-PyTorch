@@ -146,6 +146,16 @@ License: MIT License
 
 Used in: `pyiqa/archs/deepdc_arch.py`
 
+### NOVA
+
+<https://github.com/stootaghaj/NOVA>
+
+Copyright (c) 2024
+
+License: MIT License
+
+Used in: `pyiqa/archs/nova_arch.py`
+
 ### IQA-optimization (IQA_pytorch)
 
 <https://github.com/dingkeyan93/IQA-optimization>

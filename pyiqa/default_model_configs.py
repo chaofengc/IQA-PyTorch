@@ -117,6 +117,24 @@ DEFAULT_CONFIGS = OrderedDict(
             'lower_better': True,
             'score_range': '0, 1',
         },
+        'nova': {
+            'metric_opts': {
+                'type': 'NOVA',
+                'variant': 'nvs',
+            },
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, ~1',
+        },
+        'nova-baseline': {
+            'metric_opts': {
+                'type': 'NOVA',
+                'variant': 'baseline',
+            },
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, ~1',
+        },
         'ssim': {
             'metric_opts': {
                 'type': 'SSIM',
