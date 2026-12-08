@@ -671,6 +671,11 @@ class CFANet(nn.Module):
             self.fix_bn(self.semantic_model)
             self.semantic_model.eval()
 
+        # Consume feature lists from coarse to fine so processed maps can be freed.
+        dist_feat_list = list(dist_feat_list)
+        if self.use_ref:
+            ref_feat_list = list(ref_feat_list)
+
         start_level = 0
         end_level = len(dist_feat_list)
 
@@ -685,11 +690,11 @@ class CFANet(nn.Module):
 
         token_feat_list = []
         for i in reversed(range(start_level, end_level)):
-            tmp_dist_feat = dist_feat_list[i]
+            tmp_dist_feat = dist_feat_list.pop()
 
             # gated local pooling
             if self.use_ref:
-                tmp_ref_feat = ref_feat_list[i]
+                tmp_ref_feat = ref_feat_list.pop()
                 diff = self.dist_func(tmp_dist_feat, tmp_ref_feat)
 
                 tmp_feat = torch.cat([tmp_dist_feat, tmp_ref_feat, diff], dim=1)

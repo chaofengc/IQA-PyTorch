@@ -1,4 +1,5 @@
 import copy
+import weakref
 
 import pytest
 import pyiqa
@@ -105,6 +106,33 @@ def test_topiq_attention_without_weights(layer_type, device, monkeypatch):
             )
     assert requested_weights == [False]
     assert not hasattr(layer, 'attn_map')
+
+
+@pytest.mark.parametrize('metric_name', ['topiq_nr', 'topiq_fr'])
+def test_topiq_releases_processed_features(metric_name):
+    metric = pyiqa.create_metric(
+        metric_name, device='cpu', pretrained=False, backbone_pretrain=False
+    )
+    feature_refs = []
+    checked_levels = []
+
+    def capture_features(module, inputs, output):
+        feature_refs.append([weakref.ref(feature) for feature in output])
+
+    metric.net.semantic_model.register_forward_hook(capture_features)
+    for level, pool in enumerate(metric.net.weight_pool):
+        def check_features(module, inputs, level=level):
+            assert feature_refs
+            for features in feature_refs:
+                assert all(ref() is None for ref in features[level + 1:])
+            checked_levels.append(level)
+
+        pool.register_forward_pre_hook(check_features)
+
+    image = torch.rand(1, 3, 64, 64)
+    with torch.no_grad():
+        metric(image, image)
+    assert checked_levels == list(reversed(range(len(metric.net.weight_pool))))
 
 
 @pytest.fixture(scope='module')
