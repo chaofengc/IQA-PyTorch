@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 import pyiqa
 import torch
@@ -48,6 +50,61 @@ def metrics_with_official_results():
         result_dict[row[0]] = np.array(row[1:])
 
     return result_dict
+
+
+@pytest.mark.parametrize('layer_type', ['encoder', 'decoder'])
+@pytest.mark.parametrize(
+    'device',
+    ['cpu', pytest.param('cuda', marks=pytest.mark.skipif(
+        not torch.cuda.is_available(), reason='GPU not available'
+    ))],
+)
+def test_topiq_attention_without_weights(layer_type, device, monkeypatch):
+    from pyiqa.archs.topiq_arch import TransformerDecoderLayer, TransformerEncoderLayer
+
+    layer_class = (
+        TransformerEncoderLayer if layer_type == 'encoder' else TransformerDecoderLayer
+    )
+    layer = layer_class(8, 2, dim_feedforward=16, dropout=0).to(device).eval()
+    reference = copy.deepcopy(layer)
+    attention_name = 'self_attn' if layer_type == 'encoder' else 'multihead_attn'
+    attention = getattr(layer, attention_name)
+    reference_attention = getattr(reference, attention_name)
+    attention_forward = attention.forward
+    reference_forward = reference_attention.forward
+    requested_weights = []
+
+    def capture_weights(*args, **kwargs):
+        requested_weights.append(kwargs.get('need_weights', True))
+        return attention_forward(*args, **kwargs)
+
+    def use_weights(*args, **kwargs):
+        kwargs['need_weights'] = True
+        return reference_forward(*args, **kwargs)
+
+    monkeypatch.setattr(attention, 'forward', capture_weights)
+    monkeypatch.setattr(reference_attention, 'forward', use_weights)
+    inputs = [torch.randn(5, 2, 8, device=device, requires_grad=True)]
+    if layer_type == 'decoder':
+        inputs.append(torch.randn(7, 2, 8, device=device, requires_grad=True))
+    reference_inputs = [x.detach().clone().requires_grad_() for x in inputs]
+
+    output = layer(*inputs)
+    reference_output = reference(*reference_inputs)
+    torch.testing.assert_close(output, reference_output, rtol=1e-4, atol=1e-5)
+    output.square().sum().backward()
+    reference_output.square().sum().backward()
+    for x, reference_x in zip(inputs, reference_inputs):
+        torch.testing.assert_close(x.grad, reference_x.grad, rtol=1e-4, atol=1e-5)
+    for param, reference_param in zip(layer.parameters(), reference.parameters()):
+        if param.grad is None or reference_param.grad is None:
+            assert param.grad is None and reference_param.grad is None
+        else:
+            torch.testing.assert_close(
+                param.grad, reference_param.grad, rtol=1e-4, atol=1e-5
+            )
+    assert requested_weights == [False]
+    assert not hasattr(layer, 'attn_map')
 
 
 @pytest.fixture(scope='module')
