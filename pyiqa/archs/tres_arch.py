@@ -625,6 +625,9 @@ class TReS(nn.Module):
             torch.flatten(torch.cat((out_t_o, layer4_o), dim=1), start_dim=1)
         )
 
+        if not self.training:
+            return predictionQA.reshape(bsz, num_patches, 1).mean(dim=1)
+
         fout, flayer1, flayer2, flayer3, flayer4 = self.forward_backbone(
             self.model, torch.flip(x, [3])
         )
@@ -649,7 +652,4 @@ class TReS(nn.Module):
         predictionQA = predictionQA.reshape(bsz, num_patches, 1)
         predictionQA = predictionQA.mean(dim=1)
 
-        if self.training:
-            return predictionQA, consistloss
-        else:
-            return predictionQA
+        return predictionQA, consistloss

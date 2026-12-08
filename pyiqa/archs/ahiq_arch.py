@@ -209,6 +209,7 @@ class AHIQ(nn.Module):
 
     This class implements the Attention-based Hybrid Image Quality (AHIQ) assessment network, which combines
     ResNet50 and Vision Transformer (ViT) backbones with deformable convolution layers for enhanced image quality assessment.
+    Multi-crop evaluation processes crops in batches of five to reduce peak memory usage.
 
     Args:
         - num_crop (int, optional): Number of crops to use for testing. Default is 20.
@@ -411,7 +412,13 @@ class AHIQ(nn.Module):
 
         if self.crops > 1 and not self.training:
             x, y = uniform_crop([x, y], self.crop_size, self.crops)
-            score = self.regress_score(x, y)
+            score = torch.cat(
+                [
+                    self.regress_score(x_chunk, y_chunk)
+                    for x_chunk, y_chunk in zip(x.split(5), y.split(5))
+                ],
+                dim=0,
+            )
             score = score.reshape(bsz, self.crops, 1)
             score = score.mean(dim=1)
         else:
