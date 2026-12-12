@@ -21,6 +21,7 @@ Basic Information
    examples
    gmad
    ModelCard
+   ssim_protocol
    benchmark
 
 API Tools and References
