@@ -26,7 +26,7 @@ from pyiqa.matlab_utils import (
     im2col,
     ExactPadding2d,
 )
-from pyiqa.archs.func_util import extract_2d_patches
+from pyiqa.archs.func_util import diff_round, extract_2d_patches
 from pyiqa.archs.ssim_arch import ssim as ssim_func
 from pyiqa.archs.niqe_arch import NIQE
 from pyiqa.archs.arch_util import get_url_from_name
@@ -475,6 +475,9 @@ def calculate_nrqm(
 
     if test_y_channel and img.shape[1] == 3:
         img = to_y_channel(img, 255, color_space)
+    else:
+        # nrqm() expects [0, 255] input, as produced by to_y_channel above
+        img = diff_round(img * 255.0)
 
     if crop_border != 0:
         img = img[..., crop_border:-crop_border, crop_border:-crop_border]
