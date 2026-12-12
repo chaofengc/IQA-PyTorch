@@ -31,6 +31,9 @@ def entropy(x, data_range=255.0, eps=1e-8, color_space='yiq'):
     if x.shape[1] == 3:
         # Convert RGB image to gray scale and use Y-channel
         x = to_y_channel(x, data_range, color_space)
+    else:
+        # Gray input is in [0, 1]; map it to the same integer bins as the Y channel
+        x = torch.round(x * data_range)
 
     # Compute histogram with one bincount over per-image offset bins instead of a
     # dense one-hot tensor
