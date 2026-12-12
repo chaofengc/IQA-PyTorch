@@ -1,5 +1,5 @@
 Comparing SSIM across implementations
-====================================
+=====================================
 
 The metric name alone does not specify a complete evaluation protocol. Before
 comparing pyiqa SSIM with scikit-image, MATLAB, or a published SR benchmark,
@@ -7,7 +7,7 @@ align preprocessing, local statistics, and score aggregation. A numerical
 difference by itself does not establish an implementation bug.
 
 Current pyiqa behavior
----------------------
+----------------------
 
 The following describes the ``SSIM`` architecture and its shared preprocessing:
 
@@ -69,7 +69,7 @@ identifies boundary handling as a source of differences from MATLAB's built-in
 function. ``downsample=True`` alone is not a general compatibility switch.
 
 What to include in a comparison report
--------------------------------------
+--------------------------------------
 
 Include library versions and the exact image pair (or a small redistributable
 synthetic example), plus:
