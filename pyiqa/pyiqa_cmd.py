@@ -1,5 +1,6 @@
 import argparse
 from pyiqa.api_helpers import create_metric, list_models
+from pyiqa.default_model_configs import DEFAULT_CONFIGS
 from pyiqa.utils import scandir_images
 
 import os
@@ -61,21 +62,25 @@ def main():
     results = {}
     # Distribution metrics consume directories/statistics directly rather than
     # producing one score per corresponding image pair.
-    # Test fid, inception_score
-    if 'fid' in metric_func_list:
-        metric_func = metric_func_list.pop('fid')
-        result = metric_func(
-            args.target, args.ref, mode=args.fid_mode, verbose=args.verbose
-        )
-        results['fid'] = result
+    for name in list(metric_func_list):
+        if DEFAULT_CONFIGS[name]['metric_opts']['type'] == 'FID':
+            metric_func = metric_func_list.pop(name)
+            results[name] = metric_func(
+                args.target, args.ref, mode=args.fid_mode, verbose=args.verbose
+            )
     if 'inception_score' in metric_func_list:
         metric_func = metric_func_list.pop('inception_score')
         result = metric_func(args.target, splits=args.isc_splits, verbose=args.verbose)
         results['inception_score'] = result
 
+    if not metric_func_list:
+        pprint(results)
+        return
+
+    needs_pairs = any(func.metric_mode == 'FR' for func in metric_func_list.values())
     if os.path.isdir(args.target):
         target_list = scandir_images(args.target)
-        if args.ref is not None:
+        if needs_pairs and args.ref is not None:
             ref_list = scandir_images(args.ref)
             assert len(target_list) == len(ref_list), (
                 'Number of images in target and reference folders must be the same'
