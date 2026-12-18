@@ -470,8 +470,9 @@ class MAD(torch.nn.Module):
             ref = ref * 255
             dst = dst * 255
 
-        HI = hi_index(ref, dst)
-        LO = lo_index(ref, dst)
+        # keep the fractional powers below differentiable at HI == 0 or LO == 0
+        HI = hi_index(ref, dst).clamp_min(1e-8)
+        LO = lo_index(ref, dst).clamp_min(1e-8)
         thresh1 = 2.55
         thresh2 = 3.35
         b1 = math.exp(-thresh1 / thresh2)
