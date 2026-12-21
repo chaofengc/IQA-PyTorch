@@ -122,6 +122,8 @@ ssim_loss = pyiqa.create_metric('ssimc', device=device, as_loss=True)
 loss = 1 - ssim_loss(img_tensor_x, img_tensor_y)   # ssim is not lower better
 ```
 
+A scalar `loss_weight` scales the result after `loss_reduction`. For example, `loss_weight=0.5` halves both the loss and its gradients.
+
 #### Use custom settings and weights 
 
 We also provide a flexible way to use custom settings and weights in case you want to retrain or fine-tune the models. 
