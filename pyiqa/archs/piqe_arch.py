@@ -50,7 +50,8 @@ def piqe(
 
     # Symmetric pad if image size is not divisible by block_size.
     bsz, _, height, width = img.shape
-    col_pad, row_pad = width % block_size, height % block_size
+    col_pad = (block_size - width % block_size) % block_size
+    row_pad = (block_size - height % block_size) % block_size
     img = symm_pad(img, (0, col_pad, 0, row_pad))
     new_height, new_width = img.shape[2], img.shape[3]
 
