@@ -221,10 +221,7 @@ def ical_stat(x, p=16, s=4):
     skews = m3 / (p * p) / std**3
     kurt = m4 / (p * p) / std**4 - 3.0  # excess kurtosis, should be 0 for Gaussian
 
-    # Match the patch-major (B, P, C) element order of the reference layout.
-    STD, SKEWS, KURT = (v.flatten(2).transpose(1, 2).reshape(B, C, rows, cols) for v in (std, skews, kurt))
-
-    return STD, SKEWS, KURT  # different with original version
+    return std, skews, kurt  # different with original version
 
 
 def ical_std(x, p=16, s=4):
@@ -242,8 +239,10 @@ def ical_std(x, p=16, s=4):
     B, C, H, W = x.shape
     x1 = extract_patches_2d(x, patch_shape=[p, p], step=[s, s])
     mean, std = get_moments(x1)
-    mean = mean.reshape(B, C, (H - (p - s)) // s, (W - (p - s)) // s)
-    std = std.reshape(B, C, (H - (p - s)) // s, (W - (p - s)) // s)
+    rows, cols = (H - (p - s)) // s, (W - (p - s)) // s
+    mean, std = (
+        v.flatten(2).transpose(1, 2).reshape(B, C, rows, cols) for v in (mean, std)
+    )
 
     return mean, std
 
