@@ -113,7 +113,8 @@ def make_csf(rows, cols, nfreq):
         nfreq (float): Frequency scale used to construct the grid.
 
     Returns:
-        numpy.ndarray: Transposed 2D contrast-sensitivity weighting array.
+        numpy.ndarray: 2D contrast-sensitivity weighting array of shape
+        ``(rows, cols)``.
     """
     xvals = np.arange(-(cols - 1) / 2.0, (cols + 1) / 2.0)
     yvals = np.arange(-(rows - 1) / 2.0, (rows + 1) / 2.0)
@@ -130,7 +131,7 @@ def make_csf(rows, cols, nfreq):
     csf = 2.6 * (0.0192 + 0.114 * radfreq) * np.exp(-((0.114 * radfreq) ** 1.1))
     csf[radfreq < 7.8909] = 0.9809
 
-    return np.transpose(csf)
+    return csf
 
 
 def get_moments(d, sk=False):

@@ -1,7 +1,9 @@
+import numpy as np
 import pytest
 import torch
 
 import pyiqa
+from pyiqa.archs.mad_arch import make_csf
 
 
 @pytest.fixture(scope='module')
@@ -30,3 +32,11 @@ def test_mad_batch_equals_single_images(mad):
     single = torch.cat([mad(dist[i : i + 1], ref[i : i + 1]).view(1) for i in range(2)])
 
     torch.testing.assert_close(mad(dist, ref).view(2), single)
+
+
+def test_make_csf_matches_image_shape():
+    csf = make_csf(48, 64, 32)
+
+    assert csf.shape == (48, 64)
+    np.testing.assert_allclose(csf, np.flipud(csf))
+    np.testing.assert_allclose(csf, np.fliplr(csf))
