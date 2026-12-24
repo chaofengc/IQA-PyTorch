@@ -209,6 +209,18 @@ def ms_ssim(
     levels = weights.shape[0]
     mcs = []
 
+    # Each pooling step rounds odd dimensions up, independently per axis.
+    win_h, win_w = (11, 11) if win is None else win.shape[-2:]
+    scale = 2 ** (levels - 1)
+    min_h = (win_h - 1) * scale + 1
+    min_w = (win_w - 1) * scale + 1
+    if X.shape[-2] < min_h or X.shape[-1] < min_w:
+        raise ValueError(
+            f'Input of size {X.shape[-2]}x{X.shape[-1]} is too small for MS-SSIM '
+            f'with {levels} levels and a {win_h}x{win_w} window. '
+            f'Expected at least {min_h}x{min_w} pixels (height x width).'
+        )
+
     for _ in range(levels):
         ssim_val, cs = ssim(
             X,
@@ -287,9 +299,9 @@ class MS_SSIM(torch.nn.Module):
             Value of MS-SSIM metric in [0, 1] range.
         """
         assert X.shape == Y.shape, (
-            'Input and reference images should have the same shape, but got'
+            'Input and reference images should have the same shape, '
+            f'but got {X.shape} and {Y.shape}'
         )
-        f'{X.shape} and {Y.shape}'
 
         X = preprocess_rgb(
             X, self.test_y_channel, self.data_range, self.color_space
