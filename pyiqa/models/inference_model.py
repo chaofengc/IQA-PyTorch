@@ -6,7 +6,7 @@ from pyiqa.default_model_configs import DEFAULT_CONFIGS
 from pyiqa.archs import build_network
 from pyiqa.utils.img_util import imread2tensor
 
-from pyiqa.losses.loss_util import weight_reduce_loss
+from pyiqa.losses.loss_util import reduce_loss, weight_reduce_loss
 from pyiqa.archs.arch_util import load_pretrained_network
 
 
@@ -35,8 +35,10 @@ class InferenceModel(torch.nn.Module):
         Args:
             metric_name (str): Key in ``DEFAULT_CONFIGS``.
             as_loss (bool): Enable gradients and apply loss reduction.
-            loss_weight (float or Tensor, optional): Optional loss multiplier.
-            loss_reduction (str): Reduction passed to ``weight_reduce_loss``.
+            loss_weight (float or Tensor, optional): A scalar multiplier applied
+                after reduction or a tensor of element-wise weights.
+            loss_reduction (str): How to reduce the loss (``'none'``, ``'mean'``,
+                or ``'sum'``).
             device (str or torch.device, optional): Inference device.
             seed (int): Seed used by stochastic metric implementations.
             check_input_range (bool): Validate ordinary inputs against ``[0, 1]``.
@@ -168,6 +170,8 @@ class InferenceModel(torch.nn.Module):
             if self.as_loss:
                 if isinstance(output, tuple):
                     output = output[0]
+                if isinstance(self.loss_weight, (int, float)):
+                    return self.loss_weight * reduce_loss(output, self.loss_reduction)
                 return weight_reduce_loss(output, self.loss_weight, self.loss_reduction)
             else:
                 return output
