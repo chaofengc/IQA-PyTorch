@@ -77,7 +77,14 @@ pyiqa -ls
 
 # test with default settings
 pyiqa [metric_name(s)] -t [image_path or dir] -r [image_path or dir] --device [cuda or cpu] --verbose
+
+# Compare two sets of images with DINOv2 features
+pyiqa fid_dinov2 -t generated/ -r reference/ --device cpu
 ```
+
+Each of `fid`, `sfid`, and `fid_dinov2` returns one score for the two folders.
+Their image counts can differ. If the same command also requests a paired
+metric such as `psnr`, the folders must contain matching image pairs.
 
 ### Advanced Usage with Codes
 
