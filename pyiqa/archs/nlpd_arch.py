@@ -80,7 +80,6 @@ class NLPD(nn.Module):
         self.pad_zero_two = nn.ZeroPad2d(2)
         self.pad_sym = ExactPadding2d(5, mode='symmetric')
         self.rep_one = nn.ReplicationPad2d(1)
-        self.ps = nn.PixelShuffle(2)
 
     def DN_filters(self):
         r"""Define parameters for the divisive normalization"""
@@ -172,13 +171,9 @@ class NLPD(nn.Module):
 
             # Upsample. Official matlab code interpolate '0' to upsample.
             I_pad = self.rep_one(I)
-            I_rep1, I_rep2, I_rep3 = (
-                torch.zeros_like(I_pad),
-                torch.zeros_like(I_pad),
-                torch.zeros_like(I_pad),
-            )
-            R = torch.cat([I_pad * 4, I_rep1, I_rep2, I_rep3], dim=1)
-            I_up = self.ps(R)
+            b, c, h, w = I_pad.shape
+            I_up = I_pad.new_zeros(b, c, 2 * h, 2 * w)
+            I_up[:, :, ::2, ::2] = I_pad * 4
 
             I_up_conv = F.conv2d(
                 self.pad_zero_two(I_up),
