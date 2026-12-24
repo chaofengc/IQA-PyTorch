@@ -209,14 +209,18 @@ def ms_ssim(
     levels = weights.shape[0]
     mcs = []
 
-    win_size = 11 if win is None else min(win.shape[-2:])
-    min_side = (win_size - 1) * 2 ** (levels - 1) + 1
-    if min(X.shape[-2:]) < min_side:
+    # Each pooling step rounds odd dimensions up, independently per axis.
+    win_h, win_w = (11, 11) if win is None else win.shape[-2:]
+    scale = 2 ** (levels - 1)
+    min_h = (win_h - 1) * scale + 1
+    min_w = (win_w - 1) * scale + 1
+    if X.shape[-2] < min_h or X.shape[-1] < min_w:
         raise ValueError(
             f'Input of size {X.shape[-2]}x{X.shape[-1]} is too small for MS-SSIM '
-            f'with {levels} levels and a {win_size}x{win_size} window: its '
-            f'smaller side must be at least {min_side} pixels.'
+            f'with {levels} levels and a {win_h}x{win_w} window. '
+            f'Expected at least {min_h}x{min_w} pixels (height x width).'
         )
+
     for _ in range(levels):
         ssim_val, cs = ssim(
             X,
