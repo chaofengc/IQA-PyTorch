@@ -1,10 +1,17 @@
 from collections import OrderedDict
 import torch
-from pyiqa.metrics import calculate_metric
+from pyiqa.metrics import calculate_2afc_score, calculate_metric
 from pyiqa.utils.registry import MODEL_REGISTRY
 from .general_iqa_model import GeneralIQAModel
 from tqdm import tqdm
 import os.path as osp
+
+
+def _as_numpy(scores):
+    scores = scores.detach().cpu()
+    if scores.dtype == torch.bfloat16:
+        scores = scores.float()
+    return scores.numpy()
 
 
 @MODEL_REGISTRY.register()
@@ -27,10 +34,9 @@ class BAPPSModel(GeneralIQAModel):
         # exit()
 
     def compute_accuracy(self, d0, d1, judge):
-        d1_lt_d0 = (d1 < d0).cpu().data.numpy().flatten()
-        judge_per = judge.cpu().numpy().flatten()
-        acc = d1_lt_d0 * judge_per + (1 - d1_lt_d0) * (1 - judge_per)
-        return acc.mean()
+        return calculate_2afc_score(
+            _as_numpy(d0).ravel(), _as_numpy(d1).ravel(), _as_numpy(judge).ravel()
+        )
 
     def optimize_parameters(self, current_iter):
         self.optimizer.zero_grad()
@@ -106,9 +112,9 @@ class BAPPSModel(GeneralIQAModel):
         if use_pbar:
             pbar.close()
 
-        pred_score_A = torch.cat(pred_score_A, dim=0).squeeze(1).cpu().numpy()
-        pred_score_B = torch.cat(pred_score_B, dim=0).squeeze(1).cpu().numpy()
-        gt_mos = torch.cat(gt_mos, dim=0).squeeze(1).cpu().numpy()
+        pred_score_A = _as_numpy(torch.cat(pred_score_A, dim=0).squeeze(1))
+        pred_score_B = _as_numpy(torch.cat(pred_score_B, dim=0).squeeze(1))
+        gt_mos = _as_numpy(torch.cat(gt_mos, dim=0).squeeze(1))
 
         if with_metrics:
             # calculate all metrics
