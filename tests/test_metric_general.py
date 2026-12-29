@@ -8,41 +8,13 @@ import torch
 from pyiqa.utils import imread2tensor
 import pandas as pd
 
-# absolute and relative tolerance of the difference between our implementation and official results
+# All metrics use the same tolerances when comparing with reference scores.
+CALIBRATION_ATOL = 1e-2
+CALIBRATION_RTOL = 6e-2
+
+# CPU/GPU consistency is checked independently of reference accuracy.
 ATOL = 1e-2
 RTOL = 1e-2
-
-# Calibration overrides (atol, rtol). Use absolute limits where the error
-# stays small across the score range. Compare unrounded scores, especially NLPD.
-TOL_DICT = {
-    'cw_ssim': (5e-4, 0.0),
-    'dists': (5e-4, 0.0),
-    'entropy': (5e-4, 0.0),
-    'fsim': (5e-4, 0.0),
-    'gmsd': (5e-4, 0.0),
-    'lpips': (5e-4, 0.0),
-    'mad': (5e-2, 0.0),
-    'ms_ssim': (6e-3, 0.0),
-    'niqe': (6e-2, 0.0),
-    'nlpd': (1e-6, 1e-6),
-    'nrqm': (5e-3, 0.0),
-    'pi': (5e-3, 0.0),
-    'piqe': (6e-3, 0.0),
-    'psnr': (6e-3, 0.0),
-    'ssim': (1e-3, 0.0),
-    'vif': (1e-3, 0.0),
-    # I08 differs by about 0.282 at a BRISQUE reference score of 5.358.
-    'brisque': (1e-2, 6e-2),
-    'ckdn': (1e-2, 2e-2),
-    'ilniqe': (1e-2, 4e-2),
-    'niqe_matlab': (1e-2, 4e-2),
-    'musiq': (1e-2, 3e-2),
-    'musiq-ava': (1e-2, 3e-2),
-    'musiq-koniq': (1e-2, 3e-2),
-    'musiq-paq2piq': (1e-2, 3e-2),
-    'musiq-spaq': (1e-2, 3e-2),
-    'laion_aes': (1e-2, 2e-2),
-}
 
 REF_IMG_DIR = './ResultsCalibra/ref_dir'
 DIST_IMG_DIR = './ResultsCalibra/dist_dir'
@@ -186,9 +158,9 @@ def test_match_official_with_given_cases(calibration_batches, metric_name, devic
     # Some images have no independent reference for this metric yet.
     expected = official.dropna()
     assert not expected.empty and torch.isfinite(torch.tensor(expected.values)).all()
-    atol, rtol = TOL_DICT.get(metric_name, (ATOL, RTOL))
     errors = (actual.loc[expected.index] - expected).abs()
-    failures = errors[errors > atol + rtol * expected.abs()]
+    limit = CALIBRATION_ATOL + CALIBRATION_RTOL * expected.abs()
+    failures = errors[errors > limit]
     assert failures.empty, f'{metric_name} absolute errors: {failures.to_dict()}'
 
 

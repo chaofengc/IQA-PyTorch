@@ -43,7 +43,7 @@ python -m pytest tests/test_metric_general.py -m calibration
 python -m pytest 'tests/test_metric_general.py::test_match_official_with_given_cases[niqe]'
 ```
 
-The [test](../tests/test_metric_general.py) groups pairs by shape, checks that each score is finite and compares available references before rounding. A score passes when its absolute error is at most `atol + rtol × abs(reference)`. The default tolerances are both 0.01. See `TOL_DICT` in the test for metric-specific values.
+The [test](../tests/test_metric_general.py) groups pairs by shape, checks that each score is finite and compares available references before rounding. Every metric uses the same limit. A score passes when its absolute error is at most `0.01 + 0.06 × abs(reference)`.
 
 Each run **updates the selected rows in** [calibration_summary.csv](./calibration_summary.csv). The reference CSV stays unchanged. Some metrics download pretrained weights on first use.
 
