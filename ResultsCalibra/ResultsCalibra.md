@@ -6,7 +6,7 @@ PyIQA checks metric implementations against independent reference scores on **ni
 
 Each image column identifies a matching file in [ref_dir](./ref_dir/) and [dist_dir](./dist_dir/). In the summary, the metric name identifies the reference row and `(ours)` identifies the PyIQA row. A blank cell means no score is available. A zero is a measured value.
 
-The [reference CSV](./results_official.csv) covers 30 metrics on the five TID2013 pairs and 17 on all four generated pairs. Some MATLAB implementations were run in GNU Octave. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
+The [reference CSV](./results_official.csv) covers 30 metrics on the five TID2013 pairs and 22 on all four generated pairs. All 19 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. The other three metrics with full coverage are CKDN, DISTS and LPIPS. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
 
 ### Selected results across all nine pairs
 
@@ -14,12 +14,17 @@ These absolute differences use the four-decimal scores in the summary. Compare e
 
 | Metric | Mean absolute error | Largest absolute error | Image with largest error |
 | --- | ---: | ---: | --- |
-| BRISQUE | 0.04018 | 0.2824 | [I08.bmp](./dist_dir/I08.bmp) |
-| NIQE | 0.00787 | 0.0478 | [I19.bmp](./dist_dir/I19.bmp) |
-| NRQM | 0.00050 | 0.0021 | [S256x256.png](./dist_dir/S256x256.png) |
-| PI | 0.00042 | 0.0014 | [I03.bmp](./dist_dir/I03.bmp) |
+| BRISQUE | 0.00043 | 0.0027 | [I19.bmp](./dist_dir/I19.bmp) |
+| BRISQUE (toolbox) | 0.00506 | 0.0199 | [I19.bmp](./dist_dir/I19.bmp) |
+| NIQE | 0.00228 | 0.0134 | [S640x384.png](./dist_dir/S640x384.png) |
+| NIQE (toolbox) | 0.00042 | 0.0031 | [I19.bmp](./dist_dir/I19.bmp) |
+| ILNIQE | 0.12058 | 0.8867 | [I19.bmp](./dist_dir/I19.bmp) |
+| NRQM | 0.00048 | 0.0021 | [S256x256.png](./dist_dir/S256x256.png) |
+| PI | 0.00032 | 0.0013 | [I03.bmp](./dist_dir/I03.bmp) |
+| PIQE | 0.00026 | 0.0008 | [S481x321.png](./dist_dir/S481x321.png) |
 | MAD | 0.01154 | 0.0404 | [S481x321.png](./dist_dir/S481x321.png) |
 | SSIM | 0.00010 | 0.0004 | [I03.bmp](./dist_dir/I03.bmp) |
+| VSI | 0.00000 | 0.0000 | All tied |
 
 ## Image pairs
 

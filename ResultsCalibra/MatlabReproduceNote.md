@@ -2,42 +2,52 @@
 
 See [Results calibration](./ResultsCalibra.md) for the image pairs, scores and test commands.
 
-## MATLAB filtering conventions
+## Native MATLAB references
 
-- [conv2](https://www.mathworks.com/help/matlab/ref/conv2.html) performs convolution. Rotate the kernel by 180° when implementing it with PyTorch cross-correlation.
-- [imfilter](https://www.mathworks.com/help/images/ref/imfilter.html) defaults to correlation and zero padding. Its symmetric padding repeats the boundary pixel.
+All nine pairs were evaluated with MATLAB R2026b Update 4 on Apple silicon, with Image Processing Toolbox and Statistics and Machine Learning Toolbox. The 19 metrics below account for 171 scores in [results_official.csv](./results_official.csv). The CSV stores the full precision of the exported measurements. Only the [summary](./calibration_summary.csv) rounds to four decimals.
 
-## TID2013 pairs
-
-| Metric | Reproduction details |
-| --- | --- |
-| CKDN | The original paper uses degraded images as references. |
-| SSIM, MS-SSIM, VIF and GMSD | Convert RGB to grayscale with MATLAB `rgb2gray`. Disable automatic downsampling for single-scale SSIM. |
-| CW-SSIM | Use grayscale, four pyramid levels and eight orientations. |
-| PSNR | Use all three RGB channels with scikit-image `peak_signal_noise_ratio`. |
-| NLPD | Convert uint8 RGB to grayscale before scaling to [0, 1]. |
-| VSI | The recorded comparison uses IQA-Optimization. Differences include resizing to 256 × 256 for SDSP, restoring the original size, Lab conversion, downsampling and the saliency grid bounds (−127 to 128 versus −128 to 127). |
-| MAD | The reference averages three RGB channel scores from a NumPy/SciPy port of Larson's 2011 `MAD_index.m` linked to the compiled `ical_std.c` and `ical_stat.c` routines in column-major order. Grayscale gives 152.7177, 0, 0, 88.0737 and 113.8503 in CSV order. I04 and I06 have a zero high-quality index. |
-| NIQE and BRISQUE | LIVE NIQE uses replicated boundaries and 96 × 96 then 48 × 48 blocks. BRISQUE uses zero padding. Both count positive and negative samples separately, so even small rounding errors on flat patches can affect the fit. PyIQA uses double precision on CPU. NIQE returns NaN when an image has no complete feature rows. |
-| MUSIQ | Resampling differences between TensorFlow and PyTorch can affect the scores. |
-| NRQM and PI | Use grayscale for standalone NRQM. PI evaluates both components on the Y channel after removing four pixels per edge. |
-
-## Generated pairs
-
-The four `S*.png` columns of `results_official.csv` contain independent reference runs. MATLAB source was executed in GNU Octave 11.3 with the image package 2.16.0. Native MATLAB can differ in filtering, interpolation and nearly constant regions. The original TID2013 reference cells are unchanged.
+Read each image with `imread`. Use the distorted image for no-reference metrics. For grayscale inputs, apply `rgb2gray` to uint8 RGB before conversion to double. Run packages with conflicting function names such as `computequality` on separate MATLAB paths.
 
 | Metrics | Source and evaluation details |
 | --- | --- |
-| BRISQUE | [UT LIVE](https://github.com/utlive/BRISQUE/tree/2e2a5ac04cd4b73ac0f5867de5b974581fa2d4d2/MATLAB) features on grayscale. NumPy evaluated the supplied RBF model and scaling ranges using the two LIBSVM text conversions. |
-| NIQE | [UT LIVE](https://github.com/utlive/niqe/tree/d80aead297ff48b0254c39806f3a277b3ecbfc8d) model and 96 × 96 blocks. Octave adapters supplied legacy block processing and NaN handling. |
-| NRQM and PI | [Ma et al.](https://github.com/chaoma99/sr-metric/tree/51218dbd5a1a5827cec9259b2fe0024b0b8702d4) feature extraction with vectorized block DCT and NumPy traversal of the released forests. Flatten SVD features in MATLAB column order. Standalone NRQM uses grayscale. [PIRM](https://github.com/roimehrez/PIRM2018/blob/d585552a22b4eb95ddcb23a6edb74a0a3a5d6fbf/utils/calc_scores.m) uses the Y channel with four pixels removed per edge for both components of PI. |
+| `brisque_matlab`, `niqe_matlab`, `piqe` | Run the Image Processing Toolbox functions `brisque`, `niqe` and `piqe` with default settings on the distorted uint8 RGB image. PIQE repeats the final row and column to complete 16 × 16 blocks. |
+| CW-SSIM | In MATLAB, call [cwssim_index](https://www.mathworks.com/matlabcentral/mlc-downloads/downloads/submissions/43017/versions/1/download/zip) with matlabPyrTools and arguments `double(rgb2gray(ref)), double(rgb2gray(dist)), 4, 8, 0, 0`. |
+| VSI | Run the [authors’ MATLAB implementation](https://cslinzhang.github.io/home/IQA/VSI/VSI.htm) on the original uint8 RGB pair. |
+| BRISQUE | [UT LIVE](https://github.com/utlive/BRISQUE/tree/2e2a5ac04cd4b73ac0f5867de5b974581fa2d4d2/MATLAB) ran `brisquescore.m` with the supplied `allrange` and `allmodel`. Build LIBSVM 3.25 `svm-scale` and `svm-predict` for macOS in place of the Windows executables. |
+| NIQE | [UT LIVE](https://github.com/utlive/niqe/tree/d80aead297ff48b0254c39806f3a277b3ecbfc8d) `computequality` with `modelparameters.mat`, 96 × 96 blocks, zero overlap and replicated boundaries. |
+| NRQM and PI | [Ma et al.](https://github.com/chaoma99/sr-metric/tree/51218dbd5a1a5827cec9259b2fe0024b0b8702d4) `feature_all` and `regRF_predict` with the three forests and linear weights in `model.mat`. Rebuild the prediction MEX with `mxREAL` in place of the integer complexity flag. Pass RGB to standalone NRQM for internal grayscale conversion. [PIRM](https://github.com/roimehrez/PIRM2018/blob/d585552a22b4eb95ddcb23a6edb74a0a3a5d6fbf/utils/calc_scores.m) uses the Y channel with four pixels removed per edge for both components of PI, computed as `(10 - NRQM + NIQE) / 2`. |
 | MAD | Larson's 2011 `MAD_index.m` with compiled local statistics routines. Average the three channel scores. Pass double samples in [0, 255] to avoid saturating the uint8 lookup index at 255. |
 | NLPD | [NLP_dist.m](https://www.cns.nyu.edu/~lcv/NLPyr/NLP_dist.m) on uint8 grayscale converted to double and divided by 255. |
 | SSIM and MS-SSIM | [Single scale](https://github.com/chaoma99/sr-metric/blob/51218dbd5a1a5827cec9259b2fe0024b0b8702d4/ssim_index_new.m) without downsampling and [multiscale](https://ece.uwaterloo.ca/~z70wang/research/ssim/msssim.zip) on grayscale. |
 | FSIM and GMSD | Use the chromatic second output of [FeatureSIM](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/FSIM/Files/FeatureSIM.m) on RGB and [GMSD](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/GMSD/GMSD.m) on double grayscale. |
 | VIF | [UT LIVE vifvec](https://live.ece.utexas.edu/research/Quality/vifvec_release.zip) with matlabPyrTools on double grayscale. Match the capitalization of `vifsub_est_M` on case-sensitive systems. |
-| ILNIQE | [PolyU model and computequality](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip). Octave adapters iterated complete multichannel blocks and fitted Weibull parameters by maximum likelihood. |
-| Entropy and PSNR | Octave image package entropy on uint8 grayscale and scikit-image peak signal-to-noise ratio on uint8 RGB. |
+| ILNIQE | [PolyU model and computequality](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip). Disable parallel processing and call `computequality(dist, v{1}, v{2}, v{4}, v{3})` with `v = templateModel`. Resize the uint8 RGB input before converting to double. |
+| Entropy and PSNR | Use MATLAB `entropy(rgb2gray(dist))` and `psnr(dist, ref)` on uint8 images. |
+## Local normalization in BRISQUE and NIQE
+
+LIVE BRISQUE uses zero-padded `filter2`. LIVE NIQE uses `imfilter` with replicated boundaries. The toolbox variants use Gaussian smoothing with replicated boundaries and count zero samples on the nonnegative side of the asymmetric distribution. LIVE excludes zeros from both sides. Small differences in the local mean can change these counts on nearly constant patches.
+
+The separable coefficients in [func_util.py](../pyiqa/archs/func_util.py) can be reproduced with the following MATLAB commands. Keep the order of summation and export each coefficient with `%.17g`. The internal toolbox function is version-specific.
+
+```matlab
+h = fspecial('gaussian', 7, 7/6);
+h = h / sum(sum(h));
+[U,S,V] = svd(rot90(h, 2), 'econ');
+filter2_col = abs(U(:,1)) * sqrt(S(1,1));
+filter2_row = abs(V(:,1)) * sqrt(S(1,1));
+impulse = zeros(250);
+impulse(100,100) = 1;
+a = imfilter(impulse, h, 'replicate');
+imfilter_taps = a(97:103,100) / sqrt(a(100,100));
+imgaussfilt_taps = images.internal.createGaussianKernel(7/6, 7);
+```
+
+## Other references
+
+The following packages supplied independent scores for the generated images. For CKDN, the original paper uses degraded images as references.
+
+| Metrics | Source and evaluation details |
+| --- | --- |
 | LPIPS and DISTS | Authors' Python packages `lpips==0.1.4` (AlexNet v0.1, normalized RGB) and `DISTS-pytorch==0.1` with released weights. |
 | CKDN | [Authors' network](https://github.com/researchmm/CKDN/blob/5ea10a487c3cc31d296d10bf847a56d67693c275/ckdn.py) with the released checkpoint, first output, bicubic and nearest tensor resizing to short side 329, 288 × 288 center crop and ImageNet normalization. |
 
