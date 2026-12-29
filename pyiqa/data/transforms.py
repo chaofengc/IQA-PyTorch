@@ -90,11 +90,12 @@ class PairedRandomCrop(tf.RandomCrop):
 
     def forward(self, imgs):
         if _is_pair(imgs):
-            i, j, h, w = self.get_params(imgs[0], self.size)
             for i in range(len(imgs)):
-                img = self._pad(imgs[i])
-                img = F.crop(img, i, j, h, w)
-                imgs[i] = img
+                imgs[i] = self._pad(imgs[i])
+            # use the same crop position for all the images
+            top, left, h, w = self.get_params(imgs[0], self.size)
+            for i in range(len(imgs)):
+                imgs[i] = F.crop(imgs[i], top, left, h, w)
             return imgs
         elif isinstance(imgs, Image.Image):
             return super().forward(imgs)
