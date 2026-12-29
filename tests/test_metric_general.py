@@ -1,27 +1,41 @@
 import copy
 import weakref
+from pathlib import Path
 
 import pytest
 import pyiqa
 import torch
 from pyiqa.utils import imread2tensor
 import pandas as pd
-import numpy as np
-import os
 
 # absolute and relative tolerance of the difference between our implementation and official results
 ATOL = 1e-2
 RTOL = 1e-2
 
-# Currently, some metrics have larger differences with official results
+# Calibration overrides (atol, rtol). Use absolute limits where the error
+# stays small across the score range. Compare unrounded scores, especially NLPD.
 TOL_DICT = {
-    'brisque': (1e-2, 8e-2),
+    'cw_ssim': (5e-4, 0.0),
+    'dists': (5e-4, 0.0),
+    'entropy': (5e-4, 0.0),
+    'fsim': (5e-4, 0.0),
+    'gmsd': (5e-4, 0.0),
+    'lpips': (5e-4, 0.0),
+    'mad': (5e-2, 0.0),
+    'ms_ssim': (6e-3, 0.0),
+    'niqe': (6e-2, 0.0),
     'nlpd': (1e-6, 1e-6),
-    'niqe': (1e-2, 6e-2),
-    'niqe_matlab': (1e-2, 6e-2),
-    'pi': (1e-2, 3e-2),
+    'nrqm': (5e-3, 0.0),
+    'pi': (5e-3, 0.0),
+    'piqe': (6e-3, 0.0),
+    'psnr': (6e-3, 0.0),
+    'ssim': (1e-3, 0.0),
+    'vif': (1e-3, 0.0),
+    # I08 differs by about 0.282 at a BRISQUE reference score of 5.358.
+    'brisque': (1e-2, 6e-2),
+    'ckdn': (1e-2, 2e-2),
     'ilniqe': (1e-2, 4e-2),
-    'ckdn': (1e-2, 3e-2),
+    'niqe_matlab': (1e-2, 4e-2),
     'musiq': (1e-2, 3e-2),
     'musiq-ava': (1e-2, 3e-2),
     'musiq-koniq': (1e-2, 3e-2),
@@ -36,22 +50,35 @@ OFFICIAL_RESULT_FILE = './ResultsCalibra/results_official.csv'
 CALBR_SUMMARY_FILE = './ResultsCalibra/calibration_summary.csv'
 
 
-def read_folder(path):
-    img_batch = []
-    for imgname in sorted(os.listdir(path)):
-        imgpath = os.path.join(path, imgname)
-        imgtensor = imread2tensor(imgpath)
-        img_batch.append(imgtensor)
-    return torch.stack(img_batch)
-
-
 def metrics_with_official_results():
-    official_results = pd.read_csv(OFFICIAL_RESULT_FILE).values.tolist()
-    result_dict = {}
-    for row in official_results:
-        result_dict[row[0]] = np.array(row[1:])
+    return pd.read_csv(
+        OFFICIAL_RESULT_FILE, index_col='Method', keep_default_na=False, na_values=['']
+    )
 
-    return result_dict
+
+@pytest.fixture(scope='module')
+def calibration_batches():
+    """Group matching pairs by shape and keep their CSV column names."""
+    names = metrics_with_official_results().columns
+    for folder in (REF_IMG_DIR, DIST_IMG_DIR):
+        files = {
+            p.name for p in Path(folder).iterdir()
+            if p.suffix.lower() in {'.bmp', '.png', '.jpg', '.jpeg'}
+        }
+        assert files == set(names), f'Calibration files differ from CSV in {folder}'
+
+    groups = {}
+    for name in names:
+        ref = imread2tensor(str(Path(REF_IMG_DIR) / name))
+        dist = imread2tensor(str(Path(DIST_IMG_DIR) / name))
+        assert ref.shape == dist.shape, f'Mismatched calibration pair {name}'
+        groups.setdefault(ref.shape, []).append((name, dist, ref))
+
+    batches = []
+    for pairs in groups.values():
+        filenames, distorted, references = zip(*pairs)
+        batches.append((filenames, torch.stack(distorted), torch.stack(references)))
+    return batches
 
 
 @pytest.mark.parametrize('layer_type', ['encoder', 'decoder'])
@@ -136,47 +163,33 @@ def test_topiq_releases_processed_features(metric_name):
     assert checked_levels == list(reversed(range(len(metric.net.weight_pool))))
 
 
-@pytest.fixture(scope='module')
-def ref_img() -> torch.Tensor:
-    return read_folder(REF_IMG_DIR)
-
-
-@pytest.fixture(scope='module')
-def dist_img() -> torch.Tensor:
-    return read_folder(DIST_IMG_DIR)
-
-
-# ==================================== Test metrics ====================================
-
-
 @pytest.mark.calibration
-@pytest.mark.parametrize(
-    ('metric_name'), [(k) for k in metrics_with_official_results().keys()]
-)
-def test_match_official_with_given_cases(ref_img, dist_img, metric_name, device):
-    official_result = metrics_with_official_results()[metric_name]
+@pytest.mark.parametrize('metric_name', metrics_with_official_results().index)
+def test_match_official_with_given_cases(calibration_batches, metric_name, device):
+    official = metrics_with_official_results().loc[metric_name]
     metric = pyiqa.create_metric(metric_name, device=device)
-    score = metric(dist_img, ref_img)
+    measured = {}
+    for names, dist, ref in calibration_batches:
+        scores = metric(dist, ref).detach().cpu().reshape(-1)
+        assert len(scores) == len(names) and torch.isfinite(scores).all(), (
+            f'Invalid {metric_name} scores for {names}: {scores}'
+        )
+        measured.update(zip(names, scores.tolist()))
 
-    # save results
-    cal_sum = pd.read_csv(CALBR_SUMMARY_FILE, index_col='Method')
-    cal_sum.loc[metric_name] = [round(float(item), 4) for item in official_result.tolist()]
-    cal_sum.loc[metric_name + '(ours)'] = [
-        round(float(item), 4) for item in score.squeeze().cpu().numpy().tolist()
-    ]
-    cal_sum = cal_sum.sort_values(by=['Method'], ascending=True)
-    cal_sum.to_csv(CALBR_SUMMARY_FILE)
+    actual = pd.Series(measured).loc[official.index]
+    summary = pd.read_csv(CALBR_SUMMARY_FILE, index_col='Method')
+    assert summary.columns.equals(official.index)
+    summary.loc[metric_name] = official.round(4)
+    summary.loc[metric_name + '(ours)'] = actual.round(4)
+    summary.sort_index().to_csv(CALBR_SUMMARY_FILE)
 
-    if metric_name in TOL_DICT.keys():
-        atol, rtol = TOL_DICT[metric_name]
-    else:
-        atol, rtol = ATOL, RTOL
-    assert torch.allclose(
-        score.squeeze(),
-        torch.from_numpy(official_result).to(score),
-        atol=atol,
-        rtol=rtol,
-    ), f'Metric {metric_name} results mismatch with official results.'
+    # Some images have no independent reference for this metric yet.
+    expected = official.dropna()
+    assert not expected.empty and torch.isfinite(torch.tensor(expected.values)).all()
+    atol, rtol = TOL_DICT.get(metric_name, (ATOL, RTOL))
+    errors = (actual.loc[expected.index] - expected).abs()
+    failures = errors[errors > atol + rtol * expected.abs()]
+    assert failures.empty, f'{metric_name} absolute errors: {failures.to_dict()}'
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason='GPU not available')
