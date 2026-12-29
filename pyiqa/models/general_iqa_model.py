@@ -112,9 +112,7 @@ class GeneralIQAModel(BaseModel):
                 logger.warning(f'Params {k} will not be optimized.')
 
         # remove blank param list
-        for k in optim_params:
-            if len(k['params']) == 0:
-                optim_params.remove(k)
+        optim_params = [k for k in optim_params if len(k['params']) > 0]
 
         optim_type = train_opt['optim'].pop('type')
         self.optimizer = self.get_optimizer(
