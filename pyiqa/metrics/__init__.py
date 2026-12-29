@@ -2,11 +2,13 @@ from copy import deepcopy
 
 from pyiqa.utils.registry import METRIC_REGISTRY
 from .correlation_coefficient import calculate_srcc, calculate_plcc, calculate_krcc
+from .other_metrics import calculate_2afc_score
 
 __all__ = [
     'calculate_srcc',
     'calculate_plcc',
     'calculate_krcc',
+    'calculate_2afc_score',
 ]
 
 
