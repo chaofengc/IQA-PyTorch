@@ -18,7 +18,7 @@ import scipy
 import scipy.io
 import torch
 
-from pyiqa.utils.color_util import to_y_channel
+from pyiqa.utils.color_util import matlab_gray, to_y_channel
 from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.matlab_utils import (
     imresize,
@@ -30,7 +30,13 @@ from pyiqa.matlab_utils import (
     nanmean,
     blockproc,
 )
-from .func_util import estimate_aggd_param, normalize_img_with_gauss, diff_round
+from .func_util import (
+    diff_round,
+    estimate_aggd_param,
+    live_half_scale,
+    live_normalize,
+    normalize_img_with_gauss,
+)
 from pyiqa.archs.fsim_arch import _construct_filters
 from pyiqa.utils.registry import ARCH_REGISTRY
 from pyiqa.archs.arch_util import get_url_from_name
@@ -112,6 +118,7 @@ def niqe(
     cov_pris_param: torch.Tensor,
     block_size_h: int = 96,
     block_size_w: int = 96,
+    version: str = 'original',
 ) -> torch.Tensor:
     """Calculate NIQE (Natural Image Quality Evaluator) metric.
     Args:
@@ -120,7 +127,8 @@ def niqe(
             model calculated on the pristine dataset.
         cov_pris_param (Tensor): Covariance of a pre-defined multivariate
             Gaussian model calculated on the pristine dataset.
-        gaussian_window (Tensor): A 7x7 Gaussian window used for smoothing the image.
+        version (str): Use LIVE preprocessing for ``'original'`` and retain the
+            MATLAB toolbox model's preprocessing for ``'matlab'``.
         block_size_h (int): Height of the blocks in to which image is divided.
             Default: 96 (the official recommended value).
         block_size_w (int): Width of the blocks in to which image is divided.
@@ -133,11 +141,17 @@ def niqe(
     b, c, h, w = img.shape
     num_block_h = math.floor(h / block_size_h)
     num_block_w = math.floor(w / block_size_w)
+    if not num_block_h or not num_block_w:
+        raise ValueError(
+            f'NIQE needs at least one {block_size_h}x{block_size_w} block '
+            f'after cropping, got {h}x{w}.'
+        )
     img = img[..., 0 : num_block_h * block_size_h, 0 : num_block_w * block_size_w]
 
     distparam = []  # dist param is actually the multiscale features
-    for scale in (1, 2):  # perform on two scales (1, 2)
-        img_normalized = normalize_img_with_gauss(img, padding='replicate')
+    normalize = live_normalize if version == 'original' else normalize_img_with_gauss
+    for scale in (1, 2):
+        img_normalized = normalize(img, padding='replicate')
 
         distparam.append(
             blockproc(
@@ -148,10 +162,17 @@ def niqe(
         )
 
         if scale == 1:
-            img = imresize(img / 255.0, scale=0.5, antialiasing=True)
-            img = img * 255.0
+            if version == 'original':
+                img = live_half_scale(img)
+            else:
+                img = imresize(img / 255.0, scale=0.5, antialiasing=True) * 255.0
 
     distparam = torch.cat(distparam, -1)
+
+    # nancov discards incomplete rows. If *every* row is incomplete, the
+    # score is undefined. Keep these images out of the batched SVD.
+    valid = torch.isfinite(distparam).all(dim=-1).any(dim=-1)
+    distparam = torch.where(valid[:, None, None], distparam, 0.0)
 
     # fit a MVG (multivariate Gaussian) model to distorted patch features
     mu_distparam = nanmean(distparam, dim=1)
@@ -162,8 +183,7 @@ def niqe(
     diff = (mu_pris_param - mu_distparam).unsqueeze(1)
     quality = torch.bmm(torch.bmm(diff, invcov_param), diff.transpose(1, 2)).squeeze()
 
-    quality = torch.sqrt(quality)
-    return quality
+    return torch.sqrt(quality).masked_fill(~valid.squeeze(), torch.nan)
 
 
 def calculate_niqe(
@@ -173,6 +193,7 @@ def calculate_niqe(
     color_space: str = 'yiq',
     mu_pris_param: torch.Tensor = None,
     cov_pris_param: torch.Tensor = None,
+    version: str = 'original',
     **kwargs,
 ) -> torch.Tensor:
     """Calculate NIQE (Natural Image Quality Evaluator) metric.
@@ -183,16 +204,16 @@ def calculate_niqe(
         test_y_channel (Bool): Whether converted to 'y' (of MATLAB YCbCr) or 'gray'.
         pretrained_model_path (str): The pretrained model path.
     Returns:
-        Tensor: NIQE result.
+        Tensor: NIQE result, or NaN for images with no complete feature rows.
     """
 
-    # NIQE only support gray image
-    if img.shape[1] == 3:
+    if version == 'original' and color_space.lower() == 'yiq':
+        img = matlab_gray(img)
+    elif img.shape[1] == 3:
         img = to_y_channel(img, 255, color_space)
     elif img.shape[1] == 1:
-        img = img * 255
+        img = diff_round(img * 255)
 
-    img = diff_round(img)
     img = img.to(torch.float64)
 
     mu_pris_param = mu_pris_param.to(img).repeat(img.size(0), 1)
@@ -201,7 +222,7 @@ def calculate_niqe(
     if crop_border != 0:
         img = img[..., crop_border:-crop_border, crop_border:-crop_border]
 
-    niqe_result = niqe(img, mu_pris_param, cov_pris_param)
+    niqe_result = niqe(img, mu_pris_param, cov_pris_param, version=version)
 
     return niqe_result
 
@@ -516,6 +537,7 @@ class NIQE(torch.nn.Module):
         self.channels = channels
         self.test_y_channel = test_y_channel
         self.color_space = color_space
+        self.version = version
         self.crop_border = crop_border
         if pretrained_model_path is not None:
             pretrained_model_path = pretrained_model_path
@@ -547,6 +569,7 @@ class NIQE(torch.nn.Module):
             self.color_space,
             self.mu_pris_param,
             self.cov_pris_param,
+            version=self.version,
         )
         return score
 

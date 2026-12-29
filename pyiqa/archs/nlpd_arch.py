@@ -26,6 +26,7 @@ import torch.nn.functional as F
 import numpy as np
 import torchvision.transforms.functional as tf
 
+from pyiqa.utils.color_util import matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 from pyiqa.matlab_utils import ExactPadding2d
 
@@ -39,18 +40,6 @@ LAPLACIAN_FILTER = np.array(
     ],
     dtype=np.float32,
 )
-
-
-def _matlab_gray(x):
-    """Match rgb2gray on uint8 images while keeping gradients for loss mode."""
-    if x.shape[1] == 3:
-        weights = x.new_tensor([0.298936021293775, 0.587043074451121, 0.114020904255103])
-        x = ((x * 255) * weights.view(1, 3, 1, 1)).sum(dim=1, keepdim=True)
-    elif x.shape[1] == 1:
-        x = x * 255
-    else:
-        raise ValueError('NLPD expects a grayscale or RGB image.')
-    return (x - x.detach() + x.round()) / 255
 
 
 @ARCH_REGISTRY.register()
@@ -232,8 +221,8 @@ class NLPD(nn.Module):
         ), 'NLPD requires channels=1 for grayscale or channels=3 for RGB'
 
         if self.test_y_channel and self.channels == 1:
-            x1 = _matlab_gray(x1)
-            x2 = _matlab_gray(x2)
+            x1 = matlab_gray(x1) / 255
+            x2 = matlab_gray(x2) / 255
 
         y1 = self.pyramid(x1)
         y2 = self.pyramid(x2)

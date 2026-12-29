@@ -16,6 +16,18 @@ def safe_frac_pow(x: torch.Tensor, p) -> torch.Tensor:
     return torch.sign(x) * torch.abs(x + EPS).pow(p)
 
 
+def matlab_gray(x):
+    """Convert normalized RGB or gray inputs to MATLAB uint8 luminance (0–255)."""
+    if x.shape[1] == 3:
+        weights = x.new_tensor([0.298936021293775, 0.587043074451121, 0.114020904255103])
+        x = ((x * 255) * weights.view(1, 3, 1, 1)).sum(dim=1, keepdim=True)
+    elif x.shape[1] == 1:
+        x = x * 255
+    else:
+        raise ValueError('Expected a grayscale or RGB image.')
+    return x - x.detach() + x.round()
+
+
 def to_y_channel(
     img: torch.Tensor, out_data_range: float = 1.0, color_space: str = 'yiq'
 ) -> torch.Tensor:

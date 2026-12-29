@@ -16,7 +16,7 @@ from torch import Tensor
 import torch.nn.functional as F
 
 from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.utils.color_util import to_y_channel
+from pyiqa.utils.color_util import matlab_gray, to_y_channel
 from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.matlab_utils import (
     imresize,
@@ -215,29 +215,33 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
 
 def block_dct(img: Tensor):
     r"""Get local frequency features"""
-    img_blocks = extract_2d_patches(img, 3 + 2 * 2, 3)
+    # blkproc completes partial 3x3 blocks at the bottom/right, then adds
+    # a two-pixel border on every side. Centered SAME padding shifts the grid.
+    h, w = img.shape[-2:]
+    img = F.pad(img, (2, 2 + (-w) % 3, 2, 2 + (-h) % 3))
+    img_blocks = extract_2d_patches(img, 7, 3, padding='none')
+    count = img_blocks.shape[1]
+    # MATLAB's inclusive 1:ceil(.1*n) and fix(.9*n):end are one-based.
+    low_end = math.ceil(0.1 * count)
+    high_start = max(0, math.floor(0.9 * count) - 1)
     dct_img_blocks = dct2d(img_blocks)
 
     features = []
     # general gaussian distribution features
     gamma_L1 = gamma_dct(dct_img_blocks)
-    p10_gamma_L1 = gamma_L1[:, : math.ceil(0.1 * gamma_L1.shape[-1]) + 1].mean(dim=-1)
+    p10_gamma_L1 = gamma_L1[:, :low_end].mean(dim=-1)
     p100_gamma_L1 = gamma_L1.mean(dim=-1)
     features += [p10_gamma_L1, p100_gamma_L1]
 
     # coefficient variation estimation
     coeff_var_L1 = coeff_var_dct(dct_img_blocks)
-    p10_last_cv_L1 = coeff_var_L1[:, math.floor(0.9 * coeff_var_L1.shape[-1]) :].mean(
-        dim=-1
-    )
+    p10_last_cv_L1 = coeff_var_L1[:, high_start:].mean(dim=-1)
     p100_cv_L1 = coeff_var_L1.mean(dim=-1)
     features += [p10_last_cv_L1, p100_cv_L1]
 
     # oriented dct features
     ori_dct_feat = oriented_dct_rho(dct_img_blocks)
-    p10_last_orientation_L1 = ori_dct_feat[
-        :, math.floor(0.9 * ori_dct_feat.shape[-1]) :
-    ].mean(dim=-1)
+    p10_last_orientation_L1 = ori_dct_feat[:, high_start:].mean(dim=-1)
     p100_orientation_L1 = ori_dct_feat.mean(dim=-1)
     features += [p10_last_orientation_L1, p100_orientation_L1]
 
@@ -263,7 +267,9 @@ def norm_sender_normalized(pyr, num_scale=2, num_bands=6, blksz=3, eps=1e-12):
             b, hw = tmp.shape[:2]
             # parent pixels
             parent_idx = idx + num_bands
-            if parent_idx < len(pyr):
+            # Ma et al. use the strict test nband < Nband - Nor, excluding
+            # the last orientation of the penultimate scale.
+            if parent_idx < len(pyr) - 1:
                 tmp_parent = pyr[parent_idx]
                 tmp_parent = imresize(tmp_parent, sizes=current_band.shape[-2:])
                 tmp_parent = tmp_parent[:, border:-border, border:-border].reshape(
@@ -297,16 +303,9 @@ def norm_sender_normalized(pyr, num_scale=2, num_bands=6, blksz=3, eps=1e-12):
             o_c = o_c.reshape(b, hw)
             o_c = o_c - o_c.mean(dim=1, keepdim=True)
 
-            tmp_y = (
-                torch.linalg.solve(C_x.transpose(1, 2), tmp.transpose(1, 2)).transpose(
-                    1, 2
-                )
-                * tmp
-                / N
-            )
-            tmp_y = tmp_y.to(o_c)
-
-            z = tmp_y.sum(dim=2).sqrt()
+            # The reference uses a pseudoinverse even for singular neighborhoods.
+            tmp_y = (tmp @ torch.linalg.pinv(C_x)) * tmp / N
+            z = tmp_y.sum(dim=2).clamp_min(0).sqrt()
             mask = z != 0
             g_c = o_c * mask / (z * mask + eps)
             g_c = g_c.reshape(b, h, w)
@@ -344,7 +343,7 @@ def global_gsm(img: Tensor):
     for sb in lp_bands:
         curr_band = imresize(sb, sizes=hp_band.shape[1:]).unsqueeze(1)
         _, tmpscore = ssim_func(
-            curr_band, hp_band.unsqueeze(1), get_cs=True, data_range=255
+            curr_band, hp_band.unsqueeze(1), get_cs=True, data_range=255, nonnegative=False
         )
         feat.append(tmpscore)
 
@@ -356,6 +355,7 @@ def global_gsm(img: Tensor):
                 subbands[j].unsqueeze(1),
                 get_cs=True,
                 data_range=255,
+                nonnegative=False,
             )
             feat.append(tmpscore)
 
@@ -470,10 +470,12 @@ def calculate_nrqm(
         test_y_channel (Bool): Whether converted to 'y' (of MATLAB YCbCr) or 'gray'.
         pretrained_model_path (String): The pretrained model path.
     Returns:
-        Tensor: NIQE result.
+        Tensor: NRQM result.
     """
 
-    if test_y_channel and img.shape[1] == 3:
+    if img.shape[1] == 1 or (test_y_channel and color_space.lower() == 'yiq'):
+        img = matlab_gray(img)
+    elif test_y_channel and img.shape[1] == 3:
         img = to_y_channel(img, 255, color_space)
 
     if crop_border != 0:

@@ -5,6 +5,7 @@ import torch
 import torch.nn.functional as F
 
 from pyiqa.utils.color_util import to_y_channel
+from pyiqa.matlab_utils.resize import resize_1d
 from pyiqa.matlab_utils import fspecial, imfilter, exact_padding_2d
 
 
@@ -83,6 +84,38 @@ def safe_sqrt(x: torch.Tensor) -> torch.Tensor:
 def diff_round(x: torch.Tensor) -> torch.Tensor:
     r"""Differentiable round."""
     return x - x.detach() + x.round()
+
+
+def live_half_scale(img):
+    """Antialiased bicubic 0.5x resize without a float32 intermediate."""
+    for dim in (-2, -1):
+        img = resize_1d(img, dim, (img.size(dim) + 1) // 2, scale=0.5)
+    return img
+
+
+def live_normalize(img, kernel_size=7, sigma=7 / 6, *, padding):
+    """Local normalization for the LIVE BRISQUE and NIQE reference models."""
+    # Tiny errors in the local mean change the sign counts in AGGD fitting
+    # on flat patches. Construct the separable filters in double precision.
+    radius = kernel_size // 2
+    if padding == 'constant':
+        # BRISQUE: filter2 with the normalized fspecial window.
+        window = fspecial(kernel_size, sigma, dtype=torch.float64)[0, 0]
+        taps = window.sum(0)
+    else:
+        # NIQE: imfilter with replicated boundaries.
+        coords = torch.arange(-radius, radius + 1, dtype=torch.float64)
+        taps = torch.exp(-coords.square() / (2 * sigma**2))
+    taps = (taps / taps.sum()).to(img)
+
+    def smooth(x):
+        x = F.pad(x, (radius,) * 4, mode=padding)
+        x = F.conv2d(x, taps.view(1, 1, -1, 1))
+        return F.conv2d(x, taps.view(1, 1, 1, -1))
+
+    mu = smooth(img)
+    std = safe_sqrt((smooth(img.square()) - mu.square()).abs())
+    return (img - mu) / (std + 1)
 
 
 def normalize_img_with_gauss(

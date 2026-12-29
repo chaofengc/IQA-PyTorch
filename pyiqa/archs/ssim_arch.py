@@ -36,6 +36,7 @@ def ssim(
     get_weight=False,
     downsample=False,
     data_range=1.0,
+    nonnegative=True,
 ):
     """Compute single-scale SSIM or return a requested intermediate map.
 
@@ -45,6 +46,7 @@ def ssim(
         win (torch.Tensor, optional): Spatial SSIM window. Defaults to an
             11x11 Gaussian window.
         get_ssim_map (bool): Return the per-pixel SSIM map instead of averages.
+        nonnegative (bool): Clamp negative contrast-structure values unless disabled.
         get_cs (bool): Return per-image SSIM and contrast-structure averages.
         get_weight (bool): Return the SSIM map and local variance weights.
         downsample (bool): Apply the implementation's size-dependent average
@@ -98,9 +100,8 @@ def ssim(
     sigma12 = mu12 - mu1_mu2
 
     cs_map = (2 * sigma12 + C2) / (sigma1_sq + sigma2_sq + C2)
-    cs_map = F.relu(
-        cs_map
-    )  # force the ssim response to be nonnegative to avoid negative results.
+    if nonnegative:
+        cs_map = F.relu(cs_map)
     ssim_map = ((2 * mu1_mu2 + C1) / (mu1_sq + mu2_sq + C1)) * cs_map
     ssim_val = ssim_map.mean([1, 2, 3])
 

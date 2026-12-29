@@ -5,12 +5,15 @@ import torch.nn.functional as F
 from .padding import ExactPadding2d, to_2tuple, symm_pad
 
 
-def fspecial(size=None, sigma=None, channels=1, filter_type='gaussian'):
+def fspecial(
+    size=None, sigma=None, channels=1, filter_type='gaussian', dtype=torch.float32
+):
     r"""Function same as 'fspecial' in MATLAB, only support gaussian now.
     Args:
         size (int or tuple): size of window
         sigma (float): sigma of gaussian
         channels (int): channels of output
+        dtype (torch.dtype): Precision of the returned filter.
     """
     if filter_type == 'gaussian':
         shape = to_2tuple(size)
@@ -21,7 +24,7 @@ def fspecial(size=None, sigma=None, channels=1, filter_type='gaussian'):
         sumh = h.sum()
         if sumh != 0:
             h /= sumh
-        h = torch.from_numpy(h).float().repeat(channels, 1, 1, 1)
+        h = torch.from_numpy(h).to(dtype=dtype).repeat(channels, 1, 1, 1)
         return h
     else:
         raise NotImplementedError(
