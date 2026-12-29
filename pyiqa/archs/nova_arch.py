@@ -33,16 +33,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import timm
+from huggingface_hub import hf_hub_url
 
 from pyiqa.utils.registry import ARCH_REGISTRY
 from pyiqa.utils.download_util import load_file_from_url
-from pyiqa.archs.arch_util import get_url_from_name, clean_state_dict
+from pyiqa.archs.arch_util import clean_state_dict
 from pyiqa.archs.constants import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
 
-_HF_BASE_URL = 'https://huggingface.co/abhijay/NOVA/resolve/main'
 default_model_urls = {
-    'nvs': get_url_from_name('NOVA_NVS-d141bf14.pth', base_url=_HF_BASE_URL),
-    'baseline': get_url_from_name('NOVA_baseline-6496f507.pth', base_url=_HF_BASE_URL),
+    'nvs': hf_hub_url('abhijay/NOVA', 'NOVA_NVS-d141bf14.pth'),
+    'baseline': hf_hub_url('abhijay/NOVA', 'NOVA_baseline-6496f507.pth'),
 }
 
 ENCODER_NAME = 'vit_base_patch14_dinov2.lvd142m'
@@ -69,6 +69,9 @@ def extract_backbone_state_dict(checkpoint: dict) -> dict:
 @ARCH_REGISTRY.register()
 class NOVA(nn.Module):
     """NOVA full-reference (aligned or non-aligned) IQA metric.
+
+    Set ``HF_ENDPOINT`` before starting Python to change the default
+    checkpoint host.
 
     Args:
         variant: Checkpoint to load, ``'nvs'`` or ``'baseline'``.
