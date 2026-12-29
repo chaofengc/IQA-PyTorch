@@ -42,6 +42,19 @@ imfilter_taps = a(97:103,100) / sqrt(a(100,100));
 imgaussfilt_taps = images.internal.createGaussianKernel(7/6, 7);
 ```
 
+## ILNIQE on I19
+
+To isolate numerical differences, compare the resized uint8 RGB image, opponent channels, gradient magnitudes and the 36 × 468 feature matrix before PCA. Keep the original column-major block order. In the MATLAB implementation, save `im` after resizing, `GMO1`, `GMO2` and `GMO3` at each scale, and `feat` before projection.
+
+On the CPU calibration run, all resized samples and first-scale opponent channels matched MATLAB exactly. The maximum first-scale gradient magnitude difference was below 3 × 10⁻¹². Near-zero gradients affect the Weibull fits because they enter the log-likelihood. The following checks substitute MATLAB intermediates into PyIQA for diagnosis only.
+
+| Input to PyIQA | I19 score |
+| --- | ---: |
+| Original image | 56.685381 |
+| MATLAB opponent gradient magnitudes at both scales, with PyIQA fitting the Weibull parameters | 56.579013 |
+| MATLAB feature matrix, with PyIQA computing PCA and block distances | 56.587779 |
+| Native MATLAB end-to-end reference | 56.587779 |
+
 ## Other references
 
 The following packages supplied independent scores for the generated images. For CKDN, the original paper uses degraded images as references.

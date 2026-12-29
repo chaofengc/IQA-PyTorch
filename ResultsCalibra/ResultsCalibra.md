@@ -18,7 +18,7 @@ These absolute differences use the four-decimal scores in the summary. Compare e
 | BRISQUE (toolbox) | 0.00506 | 0.0199 | [I19.bmp](./dist_dir/I19.bmp) |
 | NIQE | 0.00228 | 0.0134 | [S640x384.png](./dist_dir/S640x384.png) |
 | NIQE (toolbox) | 0.00042 | 0.0031 | [I19.bmp](./dist_dir/I19.bmp) |
-| ILNIQE | 0.12058 | 0.8867 | [I19.bmp](./dist_dir/I19.bmp) |
+| ILNIQE | 0.01849 | 0.0976 | [I19.bmp](./dist_dir/I19.bmp) |
 | NRQM | 0.00048 | 0.0021 | [S256x256.png](./dist_dir/S256x256.png) |
 | PI | 0.00032 | 0.0013 | [I03.bmp](./dist_dir/I03.bmp) |
 | PIQE | 0.00026 | 0.0008 | [S481x321.png](./dist_dir/S481x321.png) |
