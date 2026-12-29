@@ -1,20 +1,26 @@
-"""Regression checks against MATLAB source run in GNU Octave.
+"""Regression checks against native MATLAB and GNU Octave.
 
 References: utlive/brisque@2e2a5ac, utlive/niqe@d80aead and
 chaoma99/sr-metric@51218db. No pretrained weights are needed.
 """
 
+from pathlib import Path
+
 import pytest
 import torch
+from PIL import Image
+from torchvision.transforms.functional import to_tensor
 
 from pyiqa.archs.brisque_arch import (
     _libsvm_features,
     natural_scene_statistics,
     scale_features,
 )
-from pyiqa.archs.func_util import live_half_scale
+from pyiqa.archs.func_util import estimate_aggd_param as live_aggd, live_half_scale
 from pyiqa.archs.niqe_arch import calculate_niqe
 from pyiqa.archs.nrqm_arch import block_dct, global_gsm
+from pyiqa.archs.vsi_arch import vsi
+from pyiqa.matlab_utils.nss_feature import estimate_aggd_param as matlab_aggd
 from pyiqa.utils.color_util import matlab_gray
 
 
@@ -111,3 +117,23 @@ def test_nrqm_gsm_features():
         atol=1e-6,
         rtol=0,
     )
+
+
+def test_aggd_zero_samples():
+    block = torch.tensor([[[[-2.0, 0.0, 1.0, 1.0]]]], dtype=torch.double)
+    _, _, live_right = live_aggd(block, return_sigma=True)
+    _, _, matlab_right = matlab_aggd(block, return_sigma=True)
+    assert live_right.item() == pytest.approx(1.0)
+    assert matlab_right.item() == pytest.approx((2 / 3) ** 0.5)
+
+
+def test_vsi_matlab_even_kernel():
+    # I19 is sensitive to both the SDSP resize and the 2x2 averaging origin.
+    root = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
+
+    def load(folder):
+        with Image.open(root / folder / 'I19.bmp') as image:
+            return to_tensor(image.convert('RGB')).unsqueeze(0)
+
+    score = vsi(load('ref_dir'), load('dist_dir'))
+    assert score.item() == pytest.approx(0.9272025852396716, abs=5e-5)

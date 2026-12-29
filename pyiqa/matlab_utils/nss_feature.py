@@ -20,7 +20,8 @@ def estimate_aggd_param(
     r_gam = r_gam.repeat(block.shape[0], 1)
 
     mask_left = block < 0
-    mask_right = block > 0
+    # The toolbox includes zeros on the right. LIVE excludes them.
+    mask_right = block >= 0
     count_left = mask_left.sum(dim=(-1, -2), dtype=torch.float32)
     count_right = mask_right.sum(dim=(-1, -2), dtype=torch.float32)
 

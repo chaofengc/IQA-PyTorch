@@ -2,14 +2,13 @@ import pytest
 import torch
 
 from pyiqa.archs.piqe_arch import piqe
-from pyiqa.matlab_utils import symm_pad
 
 BLOCK_SIZE = 16
 
 
 @pytest.mark.parametrize('height, width', [(48, 64), (40, 56), (35, 53), (45, 61)])
 def test_piqe_pads_image_to_multiple_of_block_size(height, width):
-    """PIQE symmetrically pads the bottom/right edges up to a block multiple.
+    """PIQE repeats the last row and column up to a block multiple.
 
     Scoring an image must therefore match scoring the same image that was
     padded beforehand, and the returned masks must keep the input size.
@@ -18,7 +17,9 @@ def test_piqe_pads_image_to_multiple_of_block_size(height, width):
     img = torch.rand(2, 1, height, width)
     row_pad = (BLOCK_SIZE - height % BLOCK_SIZE) % BLOCK_SIZE
     col_pad = (BLOCK_SIZE - width % BLOCK_SIZE) % BLOCK_SIZE
-    padded_img = symm_pad(img, (0, col_pad, 0, row_pad))
+    rows = torch.arange(height + row_pad).clamp_max(height - 1)
+    cols = torch.arange(width + col_pad).clamp_max(width - 1)
+    padded_img = img[:, :, rows[:, None], cols]
 
     score, *masks = piqe(img, block_size=BLOCK_SIZE)
     expected_score, *expected_masks = piqe(padded_img, block_size=BLOCK_SIZE)

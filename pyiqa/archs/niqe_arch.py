@@ -21,7 +21,6 @@ import torch
 from pyiqa.utils.color_util import matlab_gray, to_y_channel
 from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.matlab_utils import (
-    imresize,
     fspecial,
     conv2d,
     imfilter,
@@ -30,6 +29,8 @@ from pyiqa.matlab_utils import (
     nanmean,
     blockproc,
 )
+from pyiqa.matlab_utils.nss_feature import compute_nss_features
+from pyiqa.matlab_utils.resize import resize_1d
 from .func_util import (
     diff_round,
     estimate_aggd_param,
@@ -149,23 +150,20 @@ def niqe(
     img = img[..., 0 : num_block_h * block_size_h, 0 : num_block_w * block_size_w]
 
     distparam = []  # dist param is actually the multiscale features
-    normalize = live_normalize if version == 'original' else normalize_img_with_gauss
+    matlab = version == 'matlab'
     for scale in (1, 2):
-        img_normalized = normalize(img, padding='replicate')
+        img_normalized = live_normalize(img, padding='replicate', matlab=matlab)
 
         distparam.append(
             blockproc(
                 img_normalized,
                 [block_size_h // scale, block_size_w // scale],
-                fun=compute_feature,
+                fun=compute_nss_features if matlab else compute_feature,
             )
         )
 
         if scale == 1:
-            if version == 'original':
-                img = live_half_scale(img)
-            else:
-                img = imresize(img / 255.0, scale=0.5, antialiasing=True) * 255.0
+            img = live_half_scale(img)
 
     distparam = torch.cat(distparam, -1)
 
@@ -207,7 +205,7 @@ def calculate_niqe(
         Tensor: NIQE result, or NaN for images with no complete feature rows.
     """
 
-    if version == 'original' and color_space.lower() == 'yiq':
+    if color_space.lower() == 'yiq':
         img = matlab_gray(img)
     elif img.shape[1] == 3:
         img = to_y_channel(img, 255, color_space)
@@ -310,8 +308,15 @@ def ilniqe(
     # nanConst = 2000
 
     if resize:
-        img = imresize(img, sizes=(normalizedWidth, normalizedWidth))
-        img = img.clamp(0.0, 255.0)
+        # MATLAB resizes uint8 RGB before conversion to double. It processes
+        # the smaller scale factor first and quantizes each separable pass.
+        b, c, h, w = img.shape
+        img = img.reshape(b * c, 1, h, w)
+        for dim in ((-2, -1) if h >= w else (-1, -2)):
+            scale = normalizedWidth / img.size(dim)
+            img = resize_1d(img, dim, normalizedWidth, scale)
+            img = diff_round(img).clamp(0, 255)
+        img = img.reshape(b, c, normalizedWidth, normalizedWidth)
 
     # crop image
     b, c, h, w = img.shape

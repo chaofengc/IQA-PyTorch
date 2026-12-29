@@ -291,7 +291,7 @@ def blockproc(
             num_block_h * num_block_w * b, c, *kernel
         )
 
-        results = fun(blocks, func_args)
+        results = fun(blocks, **func_args)
         results = results.reshape(
             num_block_h * num_block_w, b, *results.shape[1:]
         ).transpose(0, 1)

@@ -93,25 +93,48 @@ def live_half_scale(img):
     return img
 
 
-def live_normalize(img, kernel_size=7, sigma=7 / 6, *, padding):
-    """Local normalization for the LIVE BRISQUE and NIQE reference models."""
-    # Tiny errors in the local mean change the sign counts in AGGD fitting
-    # on flat patches. Construct the separable filters in double precision.
+# MATLAB R2026b, 7x7 Gaussian with sigma=7/6. Last-bit differences change
+# AGGD sign counts in constant patches. Preserve the one-dimensional factors
+# without renormalizing them. See ResultsCalibra/MatlabReproduceNote.md.
+_FILTER2_COL = (
+    0.012560200468474733, 0.078827964681730048, 0.23729607711717063,
+    0.34263151546524956, 0.23729607711717063, 0.078827964681730048,
+    0.012560200468474616,
+)
+_FILTER2_ROW = (
+    0.01256020046847461, 0.07882796468173002, 0.2372960771171706,
+    0.3426315154652495, 0.2372960771171706, 0.078827964681730034,
+    0.012560200468474616,
+)
+_IMFILTER = (
+    0.012560200468474612, 0.07882796468173003, 0.2372960771171706,
+    0.3426315154652495, 0.2372960771171706, 0.07882796468173003,
+    0.012560200468474612,
+)
+_IMGAUSSFILT = (
+    0.012560200468474614, 0.07882796468173002, 0.2372960771171706,
+    0.34263151546524945, 0.2372960771171706, 0.07882796468173002,
+    0.012560200468474614,
+)
+
+
+def live_normalize(img, kernel_size=7, sigma=7 / 6, *, padding, matlab=False):
+    """Normalize luminance for the LIVE and MATLAB BRISQUE/NIQE models."""
     radius = kernel_size // 2
-    if padding == 'constant':
-        # BRISQUE: filter2 with the normalized fspecial window.
-        window = fspecial(kernel_size, sigma, dtype=torch.float64)[0, 0]
-        taps = window.sum(0)
+    if kernel_size == 7 and sigma == 7 / 6:
+        if padding == 'constant':
+            col, row = _FILTER2_COL, _FILTER2_ROW
+        else:
+            col = row = _IMGAUSSFILT if matlab else _IMFILTER
+        col, row = img.new_tensor(col), img.new_tensor(row)
     else:
-        # NIQE: imfilter with replicated boundaries.
-        coords = torch.arange(-radius, radius + 1, dtype=torch.float64)
-        taps = torch.exp(-coords.square() / (2 * sigma**2))
-    taps = (taps / taps.sum()).to(img)
+        taps = fspecial(kernel_size, sigma, dtype=torch.float64)[0, 0].sum(0)
+        col = row = (taps / taps.sum()).to(img)
 
     def smooth(x):
         x = F.pad(x, (radius,) * 4, mode=padding)
-        x = F.conv2d(x, taps.view(1, 1, -1, 1))
-        return F.conv2d(x, taps.view(1, 1, 1, -1))
+        x = F.conv2d(x, col.view(1, 1, -1, 1))
+        return F.conv2d(x, row.view(1, 1, 1, -1))
 
     mu = smooth(img)
     std = safe_sqrt((smooth(img.square()) - mu.square()).abs())

@@ -14,7 +14,6 @@ import torch
 import torch.nn.functional as F
 
 from pyiqa.utils.color_util import to_y_channel
-from pyiqa.matlab_utils import symm_pad
 from pyiqa.archs.func_util import normalize_img_with_gauss
 from pyiqa.utils.registry import ARCH_REGISTRY
 
@@ -48,11 +47,12 @@ def piqe(
         * (img / torch.max(img.flatten(1), dim=-1)[0].reshape(img.shape[0], 1, 1, 1))
     )
 
-    # Symmetric pad if image size is not divisible by block_size.
+    # MATLAB PIQE repeats the last row and column to complete partial blocks.
     bsz, _, height, width = img.shape
     col_pad = (block_size - width % block_size) % block_size
     row_pad = (block_size - height % block_size) % block_size
-    img = symm_pad(img, (0, col_pad, 0, row_pad))
+    if row_pad or col_pad:
+        img = F.pad(img, (0, col_pad, 0, row_pad), mode='replicate')
     new_height, new_width = img.shape[2], img.shape[3]
 
     # Normalize image to zero mean and ~unit std

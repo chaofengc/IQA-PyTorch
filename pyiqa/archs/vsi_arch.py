@@ -17,7 +17,7 @@ Modified by: Jiadi Mo (https://github.com/JiadiMo)
 
 Refer to:
     IQA-Optimization from https://github.com/dingkeyan93/IQA-optimization/blob/master/IQA_pytorch/VSI.py
-    Official matlab code is not available
+    Official MATLAB code: https://cslinzhang.github.io/home/IQA/VSI/VSI.htm
 """
 
 import math
@@ -111,25 +111,17 @@ def vsi(
         sigma_c=sigma_c,
     )
 
-    # Averaging image if the size is large enough
-    kernel_size = max(1, round(min(vs_x.size()[-2:]) / 256))
-    padding = kernel_size // 2
-
-    if padding:
-        upper_pad = padding
-        bottom_pad = (kernel_size - 1) // 2
-        pad_to_use = [upper_pad, bottom_pad, upper_pad, bottom_pad]
-        mode = 'replicate'
-        vs_x = pad(vs_x, pad=pad_to_use, mode=mode)
-        vs_y = pad(vs_y, pad=pad_to_use, mode=mode)
-        x = pad(x, pad=pad_to_use, mode=mode)
-        y = pad(y, pad=pad_to_use, mode=mode)
-
+    # MATLAB rounds halves up and samples conv2(..., 'same') from pixel 1.
+    # Even kernels put the extra zero on the bottom and right.
+    kernel_size = max(1, (min(vs_x.shape[-2:]) + 128) // 256)
     if kernel_size > 1:
-        vs_x = avg_pool2d(vs_x, kernel_size=kernel_size)
-        vs_y = avg_pool2d(vs_y, kernel_size=kernel_size)
-        x = avg_pool2d(x, kernel_size=kernel_size)
-        y = avg_pool2d(y, kernel_size=kernel_size)
+        start, end = (kernel_size - 1) // 2, kernel_size // 2
+
+        def downsample(t):
+            return avg_pool2d(pad(t, (start, end, start, end)), kernel_size)
+
+        vs_x, vs_y = downsample(vs_x), downsample(vs_y)
+        x, y = downsample(x), downsample(y)
 
     # Convert to LMN colour space (linear, so it commutes with padding and pooling)
     x_lmn = rgb2lmn(x)
@@ -189,7 +181,9 @@ def sdsp(
     size = x.size()
     size_to_use = (256, 256)
     # Bilinear resizing is linear, so resize first and scale only the small image
-    x = interpolate(input=x, size=size_to_use, mode='bilinear', align_corners=False)
+    x = interpolate(
+        x, size_to_use, mode='bilinear', align_corners=False, antialias=True
+    )
 
     x_lab = rgb2lab(x, data_range=data_range)
 
@@ -218,7 +212,9 @@ def sdsp(
     s_c = 1 - torch.exp(-norm / sigma_c**2)
 
     vs_m = s_f * s_d * s_c
-    vs_m = interpolate(vs_m, size[-2:], mode='bilinear', align_corners=True)
+    vs_m = interpolate(
+        vs_m, size[-2:], mode='bilinear', align_corners=False, antialias=True
+    )
     min_vs_m = vs_m.min(dim=-1, keepdim=True).values.min(dim=-2, keepdim=True).values
     max_vs_m = vs_m.max(dim=-1, keepdim=True).values.max(dim=-2, keepdim=True).values
     return vs_m.sub_(min_vs_m).div_(max_vs_m - min_vs_m + eps)

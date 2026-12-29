@@ -13,15 +13,13 @@ Reference:
 import scipy
 import numpy as np
 import torch
-from pyiqa.utils.color_util import matlab_gray, to_y_channel
-from pyiqa.matlab_utils import imresize
+from pyiqa.utils.color_util import matlab_gray
 from pyiqa.matlab_utils.nss_feature import compute_nss_features
 from .func_util import (
     estimate_aggd_param,
     estimate_ggd_param,
     live_half_scale,
     live_normalize,
-    normalize_img_with_gauss,
 )
 from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.utils.registry import ARCH_REGISTRY
@@ -68,27 +66,20 @@ def brisque(
         IEEE Transactions on image processing 21, no. 12 (2012): 4695-4708.
     """
     output_dtype = x.dtype
-    if version == 'original' and test_y_channel:
-        x = matlab_gray(x)
-    elif test_y_channel and x.size(1) == 3:
-        x = to_y_channel(x, 255.0)
-    else:
-        x = x * 255
-
-    if version == 'original':
-        x = x.float() if x.device.type == 'mps' else x.double()
+    x = matlab_gray(x) if test_y_channel else x * 255
+    x = x.float() if x.device.type == 'mps' else x.double()
     features = []
     num_of_scales = 2
     for level in range(num_of_scales):
         if version == 'matlab':
-            xnorm = normalize_img_with_gauss(
-                x, kernel_size, kernel_sigma, padding='replicate'
+            xnorm = live_normalize(
+                x, kernel_size, kernel_sigma, padding='replicate', matlab=True
             )
             features.append(compute_nss_features(xnorm))
         elif version == 'original':
             features.append(natural_scene_statistics(x, kernel_size, kernel_sigma))
         if level == 0:
-            x = live_half_scale(x) if version == 'original' else imresize(x, scale=0.5)
+            x = live_half_scale(x)
     features = torch.cat(features, dim=-1)
 
     sv_coef = sv_coef.to(x)
