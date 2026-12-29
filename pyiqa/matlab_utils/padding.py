@@ -48,8 +48,7 @@ def symm_pad(im: torch.Tensor, padding: Tuple[int, int, int, int]):
 
     x_pad = reflect(x_idx, -0.5, w - 0.5)
     y_pad = reflect(y_idx, -0.5, h - 0.5)
-    xx, yy = np.meshgrid(x_pad, y_pad)
-    return im[..., yy, xx]
+    return im[..., y_pad[:, None], x_pad]
 
 
 def exact_padding_2d(x, kernel, stride=1, dilation=1, mode='same'):
