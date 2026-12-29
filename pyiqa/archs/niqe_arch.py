@@ -36,7 +36,6 @@ from .func_util import (
     estimate_aggd_param,
     live_half_scale,
     live_normalize,
-    normalize_img_with_gauss,
 )
 from pyiqa.archs.fsim_arch import _construct_filters
 from pyiqa.utils.registry import ARCH_REGISTRY
@@ -83,7 +82,7 @@ def compute_feature(
     if ilniqe:
         tmp_block = block[:, 1:4]
         channels = 4 - 1
-        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1))
+        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1), eps=1e-6)
         scale_shape = shape_scale[:, [1, 0]].reshape(bsz, -1)
         feat.append(scale_shape)
 
@@ -105,7 +104,7 @@ def compute_feature(
 
         tmp_block = block[:, 85:109]
         channels = 109 - 85
-        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1))
+        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1), eps=1e-6)
         scale_shape = shape_scale[:, [1, 0]].reshape(bsz, -1)
         feat.append(scale_shape)
 
@@ -261,6 +260,26 @@ def gauDerivative(sigma, in_ch=1, out_ch=1, device=None):
     return dx, dy
 
 
+def _ilniqe_resize(img, size):
+    """Match imresize on uint8 RGB, including rounding after each pass."""
+    b, c, h, w = img.shape
+    img = img.reshape(b * c, 1, h, w)
+    # MATLAB processes the smaller scale factor first.
+    for dim in ((-2, -1) if h >= w else (-1, -2)):
+        scale = size / img.size(dim)
+        img = resize_1d(img, dim, size, scale, matlab_coordinates=True)
+        # Round nonnegative half values up with a straight-through gradient.
+        img = (img - img.detach() + (img + 0.5).floor()).clamp(0, 255)
+    return img.reshape(b, c, size, size)
+
+
+def _ilniqe_magnitude(dx, dy):
+    # MATLAB adds eps after the norm. An offset inside sqrt changes the
+    # Weibull fit on patches with many nearly zero gradients.
+    magnitude = torch.linalg.vector_norm(torch.stack((dx, dy)), dim=0)
+    return magnitude + torch.finfo(dx.dtype).eps
+
+
 def ilniqe(
     img: torch.Tensor,
     mu_pris_param: torch.Tensor,
@@ -301,44 +320,43 @@ def ilniqe(
     scaleFactorForGaussianDer = 0.28
     sigmaForDownsample = 0.9
 
-    EPS = 1e-8
     scales = 3
     orientations = 4
     infConst = 10000
     # nanConst = 2000
 
     if resize:
-        # MATLAB resizes uint8 RGB before conversion to double. It processes
-        # the smaller scale factor first and quantizes each separable pass.
-        b, c, h, w = img.shape
-        img = img.reshape(b * c, 1, h, w)
-        for dim in ((-2, -1) if h >= w else (-1, -2)):
-            scale = normalizedWidth / img.size(dim)
-            img = resize_1d(img, dim, normalizedWidth, scale)
-            img = diff_round(img).clamp(0, 255)
-        img = img.reshape(b, c, normalizedWidth, normalizedWidth)
+        img = _ilniqe_resize(img, normalizedWidth)
 
     # crop image
     b, c, h, w = img.shape
     num_block_h = math.floor(h / block_size_h)
     num_block_w = math.floor(w / block_size_w)
     img = img[..., 0 : num_block_h * block_size_h, 0 : num_block_w * block_size_w]
-    ospace_weight = torch.tensor(
+    # Keep the original double-precision arithmetic and summation order.
+    r, g, b_channel = img.unbind(1)
+    O_img = torch.stack(
         [
-            [0.3, 0.04, -0.35],
-            [0.34, -0.6, 0.17],
-            [0.06, 0.63, 0.27],
-        ]
+            0.3 * r + 0.04 * g - 0.35 * b_channel,
+            0.34 * r - 0.6 * g + 0.17 * b_channel,
+            0.06 * r + 0.63 * g + 0.27 * b_channel,
+        ],
+        dim=1,
+    )
+    window = fspecial(5, 5 / 6, dtype=img.dtype).to(img)
+    window = window / window.sum(-2).sum(-1)
+    gauForDS = fspecial(
+        math.ceil(6 * sigmaForDownsample), sigmaForDownsample, dtype=img.dtype
     ).to(img)
-
-    O_img = img.permute(0, 2, 3, 1) @ ospace_weight.T
-    O_img = O_img.permute(0, 3, 1, 2)
 
     distparam = []  # dist param is actually the multiscale features
     for scale in (1, 2):  # perform on two scales (1, 2)
-        struct_dis = normalize_img_with_gauss(
-            O_img[:, [2]], kernel_size=5, sigma=5.0 / 6, padding='replicate'
-        )
+        O3 = O_img[:, [2]]
+        mu = imfilter(O3, window, padding='replicate')
+        variance = imfilter(O3.square(), window, padding='replicate') - mu.square()
+        # Keep the sqrt derivative finite at zero without changing sigma + 1.
+        sigma = variance.abs().clamp_min(torch.finfo(img.dtype).tiny).sqrt()
+        struct_dis = (O3 - mu) / (sigma + 1)
 
         dx, dy = gauDerivative(
             sigmaForGauDerivative / (scale**scaleFactorForGaussianDer), device=img
@@ -346,7 +364,7 @@ def ilniqe(
 
         Ix = conv2d(O_img, dx.repeat(3, 1, 1, 1), groups=3)
         Iy = conv2d(O_img, dy.repeat(3, 1, 1, 1), groups=3)
-        GM = torch.sqrt(Ix**2 + Iy**2 + EPS)
+        GM = _ilniqe_magnitude(Ix, Iy)
         Ixy = torch.stack((Ix, Iy), dim=2).reshape(
             Ix.shape[0], Ix.shape[1] * 2, *Ix.shape[2:]
         )  # reshape to (IxO1, IxO1, IxO2, IyO2, IxO3, IyO3)
@@ -360,7 +378,6 @@ def ilniqe(
 
         compositeMat = torch.cat([struct_dis, GM, Intensity, BY, RG, Ixy], dim=1)
 
-        O3 = O_img[:, [2]]
         # gabor filter in shape (b, ori * scale, h, w)
         LGFilters = _construct_filters(
             O3,
@@ -394,11 +411,11 @@ def ilniqe(
 
             partialXReal = conv2d(realRes, dx)
             partialYReal = conv2d(realRes, dy)
-            realGM = torch.sqrt(partialXReal**2 + partialYReal**2 + EPS)
+            realGM = _ilniqe_magnitude(partialXReal, partialYReal)
 
             partialXImag = conv2d(imagRes, dx)
             partialYImag = conv2d(imagRes, dy)
-            imagGM = torch.sqrt(partialXImag**2 + partialYImag**2 + EPS)
+            imagGM = _ilniqe_magnitude(partialXImag, partialYImag)
 
             logResponse.append(realRes)
             logResponse.append(imagRes)
@@ -422,9 +439,6 @@ def ilniqe(
             )
         )
 
-        gauForDS = fspecial(math.ceil(6 * sigmaForDownsample), sigmaForDownsample).to(
-            img
-        )
         filterResult = imfilter(
             O_img, gauForDS.repeat(3, 1, 1, 1), padding='replicate', groups=3
         )

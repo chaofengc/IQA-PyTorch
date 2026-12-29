@@ -269,6 +269,7 @@ def resize_1d(
     sigma: float = 2.0,
     padding_type: str = 'reflect',
     antialiasing: bool = True,
+    matlab_coordinates: bool = False,
 ) -> torch.Tensor:
     """Resize a tensor along one spatial dimension using a separable kernel.
 
@@ -316,7 +317,11 @@ def resize_1d(
             dtype=x.dtype,
             device=x.device,
         )
-        pos = (pos + 0.5) / scale - 0.5
+        if matlab_coordinates:
+            # Compute one-based pixel centers before converting to zero-based.
+            pos = (pos + 1) / scale + 0.5 * (1 - 1 / scale) - 1
+        else:
+            pos = (pos + 0.5) / scale - 0.5
         base = pos.floor() - (kernel_size // 2) + 1
         dist = pos - base
         weight = get_weight(
