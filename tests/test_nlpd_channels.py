@@ -33,3 +33,15 @@ def test_color_score_of_gray_images():
         for a, b in zip(gray.pyramid(x), gray.pyramid(y))
     ]
     torch.testing.assert_close(score, torch.stack(levels, dim=1).mean(1))
+
+
+def test_quantized_grayscale_matches_rgb_and_preserves_gradients():
+    torch.manual_seed(0)
+    x = torch.rand(1, 1, 64, 64, requires_grad=True)
+    y = torch.rand_like(x)
+    metric = NLPD()
+    score = metric(x.expand(-1, 3, -1, -1), y.expand(-1, 3, -1, -1))
+    expected = metric((x * 255).round() / 255, (y * 255).round() / 255)
+    torch.testing.assert_close(score, expected)
+    score.sum().backward()
+    assert torch.isfinite(x.grad).all() and x.grad.abs().sum() > 0

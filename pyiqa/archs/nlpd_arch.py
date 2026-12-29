@@ -26,7 +26,6 @@ import torch.nn.functional as F
 import numpy as np
 import torchvision.transforms.functional as tf
 
-from pyiqa.archs.ssim_arch import to_y_channel
 from pyiqa.utils.registry import ARCH_REGISTRY
 from pyiqa.matlab_utils import ExactPadding2d
 
@@ -42,12 +41,24 @@ LAPLACIAN_FILTER = np.array(
 )
 
 
+def _matlab_gray(x):
+    """Match rgb2gray on uint8 images while keeping gradients for loss mode."""
+    if x.shape[1] == 3:
+        weights = x.new_tensor([0.298936021293775, 0.587043074451121, 0.114020904255103])
+        x = ((x * 255) * weights.view(1, 3, 1, 1)).sum(dim=1, keepdim=True)
+    elif x.shape[1] == 1:
+        x = x * 255
+    else:
+        raise ValueError('NLPD expects a grayscale or RGB image.')
+    return (x - x.detach() + x.round()) / 255
+
+
 @ARCH_REGISTRY.register()
 class NLPD(nn.Module):
-    r"""Normalised lapalcian pyramid distance
+    r"""Normalised Laplacian pyramid distance
     Args:
         - channels: Number of channel expected to calculate.
-        - test_y_channel: Boolean, whether to use y channel on ycbcr which mimics official matlab code.
+        - test_y_channel: Whether to evaluate on 8-bit grayscale images.
 
     References:
         Laparra, Valero, Johannes Ballé, Alexander Berardino, and Eero P. Simoncelli.
@@ -61,7 +72,7 @@ class NLPD(nn.Module):
 
         Args:
             channels (int): Number of channels handled by the stored filters.
-            test_y_channel (bool): Convert RGB inputs to luminance when enabled.
+            test_y_channel (bool): Use MATLAB-style 8-bit grayscale conversion.
             k (int): Number of pyramid levels used during comparison.
             filt (array-like, optional): Custom Laplacian filter bank; when
                 omitted, the built-in filter is replicated per channel.
@@ -84,16 +95,14 @@ class NLPD(nn.Module):
     def DN_filters(self):
         r"""Define parameters for the divisive normalization"""
         sigmas = [0.0248, 0.0185, 0.0179, 0.0191, 0.0220, 0.2782]
-        dn_filts = []
-        dn_filts.append(
-            torch.Tensor(
-                np.reshape(
-                    [[0, 0.1011, 0], [0.1493, 0, 0.1460], [0, 0.1015, 0.0]]
-                    * self.channels,
-                    (self.channels, 1, 3, 3),
-                ).astype(np.float32)
-            )
-        )
+        # The first scale has one additional tap two pixels from the center.
+        first = torch.zeros(self.channels, 1, 5, 5)
+        first[:, :, 1, 2] = 0.1011
+        first[:, :, 2, 1] = 0.1493
+        first[:, :, 2, 3] = 0.1460
+        first[:, :, 2, 4] = 0.0072
+        first[:, :, 3, 2] = 0.1015
+        dn_filts = [first]
 
         dn_filts.append(
             torch.Tensor(
@@ -162,15 +171,15 @@ class NLPD(nn.Module):
         pyr = []
         for i in range(0, self.k - 1):
             # Downsample. Official matlab code use 'symmetric' for padding.
-            I = F.conv2d(
+            downsampled = F.conv2d(
                 self.pad_sym(J), self.filt, stride=2, padding=0, groups=self.channels
             )
 
             # for each dimension, check if the upsampled version has to be odd.
-            odd_h, odd_w = 2 * I.size(2) - J.size(2), 2 * I.size(3) - J.size(3)
+            odd_h, odd_w = 2 * downsampled.size(2) - J.size(2), 2 * downsampled.size(3) - J.size(3)
 
             # Upsample. Official matlab code interpolate '0' to upsample.
-            I_pad = self.rep_one(I)
+            I_pad = self.rep_one(downsampled)
             b, c, h, w = I_pad.shape
             I_up = I_pad.new_zeros(b, c, 2 * h, 2 * w)
             I_up[:, :, ::2, ::2] = I_pad * 4
@@ -190,14 +199,14 @@ class NLPD(nn.Module):
 
             # NLP Transformation, conv2 in matlab rotate filters by 180 degrees.
             out_conv = F.conv2d(
-                self.pad_zero_one(torch.abs(out)),
+                torch.abs(out),
                 tf.rotate(self.dn_filts[i], 180),
-                stride=1,
+                padding=self.dn_filts[i].shape[-1] // 2,
                 groups=self.channels,
             )
             out_norm = out / (self.sigmas[i] + out_conv)
             pyr.append(out_norm)
-            J = I
+            J = downsampled
 
         # NLP Transformation for top layer, the coarest level contains the residual low pass image
         out_conv = F.conv2d(
@@ -211,7 +220,7 @@ class NLPD(nn.Module):
         return pyr
 
     def nlpd(self, x1, x2):
-        r"""Compute Normalised lapalcian pyramid distance for a batch of images.
+        r"""Compute Normalised Laplacian pyramid distance for a batch of images.
         Args:
             x1: An input tensor. Shape :math:`(N, C, H, W)`.
             x2: A target tensor. Shape :math:`(N, C, H, W)`.
@@ -220,11 +229,11 @@ class NLPD(nn.Module):
         """
         assert (self.test_y_channel and self.channels == 1) or (
             not self.test_y_channel and self.channels == 3
-        ), 'Number of channel and convert to YCBCR should be match'
+        ), 'NLPD requires channels=1 for grayscale or channels=3 for RGB'
 
         if self.test_y_channel and self.channels == 1:
-            x1 = to_y_channel(x1)
-            x2 = to_y_channel(x2)
+            x1 = _matlab_gray(x1)
+            x2 = _matlab_gray(x2)
 
         y1 = self.pyramid(x1)
         y2 = self.pyramid(x2)

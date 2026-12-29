@@ -25,7 +25,7 @@ We random select 5 pairs of images from TID2013 for results calibration. Images 
 | GMSD<sup>[6](#fn6)</sup>(org)                       | 0.2203                    | 0.0005           | 0.0004  | 0.1346  | 0.2050   |
 | GMSD(ours imported)                                 | 0.2203                    | 0.0005           | 0.0004  | 0.1346  | 0.2050   |
 | NLPD<sup>[7](#fn7)</sup>(org)                       | 0.5616                    | 0.0195           | 0.0159  | 0.3028  | 0.4326   |
-| NLPD(ours imported)                                 | 0.5616                    | 0.0139           | 0.0110  | 0.3033  | 0.4335   |
+| NLPD(ours imported)                                 | 0.5616                    | 0.0195           | 0.0159  | 0.3028  | 0.4326   |
 | VSI<sup>[8](#fn8)</sup>(opt)                        | 0.9139                    | 0.9620           | 0.9922  | 0.9571  | 0.9262   |
 | VSI(ours imported)                                  | 0.9244                    | 0.9497           | 0.9877  | 0.9541  | 0.9348   |
 | MAD<sup>[10](#fn10)</sup>(org)                      | 155.2874                  | 82.8445           | 33.6594  | 93.5813 | 134.4481 |
@@ -65,7 +65,7 @@ We random select 5 pairs of images from TID2013 for results calibration. Images 
 <a name="fn4">[4]</a> The original PSNR code refers to scikit-learn package with RGB 3-channel calculation (from skimage.metrics import peak_signal_noise_ratio).<br>
 <a name="fn5">[5]</a> We use rgb2gray function as input of original VIF matlab script.<br>
 <a name="fn6">[6]</a> We use rgb2gray function as input of original GMSD matlab script.<br>
-<a name="fn7">[7]</a> We use rgb2gray function as input of original NLPD matlab script, and try to mimic 'imfilter' and 'conv2' functions in matlab.<br>
+<a name="fn7">[7]</a> For [NLPD](https://www.cns.nyu.edu/~lcv/NLPyr/NLP_dist.m), we apply MATLAB <code>rgb2gray</code> to uint8 RGB images before scaling the grayscale values to [0, 1].<br>
 <a name="fn8">[8]</a> Since official matlab code is not available, we use the implement of IQA-Optimization for comparison. The differences are described as follows. After modifying the above implementation, the results are basically the same.
 
 - we use interpolation to transform the image to 256*256 and then back to the image size after calculating VSMap in the SDSP function

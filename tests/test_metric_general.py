@@ -16,6 +16,7 @@ RTOL = 1e-2
 # Currently, some metrics have larger differences with official results
 TOL_DICT = {
     'brisque': (1e-2, 8e-2),
+    'nlpd': (1e-6, 1e-6),
     'niqe': (1e-2, 6e-2),
     'niqe_matlab': (1e-2, 6e-2),
     'pi': (1e-2, 3e-2),
