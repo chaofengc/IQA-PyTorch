@@ -304,6 +304,8 @@ Basically, we use the largest existing datasets for training, and cross dataset 
 
 ### Benchmark Performance with Provided Script
 
+If a metric returns NaN for an image, the script excludes only that image and its MOS label from the correlations. Other images in the same batch still count.
+
 Here is an example script to get performance benchmark on different datasets:
 ```bash
 # NOTE: this script will test ALL specified metrics on ALL specified datasets
