@@ -53,17 +53,7 @@ dev = [
 include-package-data = true
 
 [tool.setuptools.packages.find]
-exclude = [
-    "options",
-    "datasets",
-    "experiments",
-    "results",
-    "tb_logger",
-    "wandb",
-    "tests",
-    "ResultsCalibra",
-    "scripts",
-]
+include = ["pyiqa*"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
