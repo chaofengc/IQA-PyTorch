@@ -20,8 +20,6 @@ from pyiqa.matlab_utils import math_util
 from pyiqa.utils.color_util import to_y_channel
 from pyiqa.utils.registry import ARCH_REGISTRY
 
-MAX = nn.MaxPool2d((2, 2), stride=1, padding=1)
-
 
 def extract_patches_2d(
     img: torch.Tensor,
@@ -134,39 +132,61 @@ def make_csf(rows, cols, nfreq):
     return csf
 
 
-def get_moments(d, sk=False):
+def _pad_symmetric(x, pad_top, pad_bottom, pad_left, pad_right):
+    """Pad a 4D tensor with edge-repeating symmetric reflection."""
+    if pad_left > 0 or pad_right > 0:
+        left = x[..., :pad_left].flip(-1) if pad_left > 0 else x[..., :0]
+        right = x[..., -pad_right:].flip(-1) if pad_right > 0 else x[..., :0]
+        x = torch.cat([left, x, right], dim=-1)
+    if pad_top > 0 or pad_bottom > 0:
+        top = x[..., :pad_top, :].flip(-2) if pad_top > 0 else x[..., :0, :]
+        bottom = x[..., -pad_bottom:, :].flip(-2) if pad_bottom > 0 else x[..., :0, :]
+        x = torch.cat([top, x, bottom], dim=-2)
+    return x
+
+
+def get_moments(d, sk=False, bessel=False):
     """Calculate patch means and standard deviations, optionally higher moments.
 
     Args:
         d (torch.Tensor): Patch tensor with spatial dimensions at indices 3 and
             4, conventionally shaped ``(B, P, C, H, W)``.
-        sk (bool): Also compute standardized skewness and excess kurtosis.
+        sk (bool): Also compute standardized skewness and kurtosis.
+        bessel (bool): Use Bessel's correction (``N - 1``) for standard deviation.
 
     Returns:
         tuple[torch.Tensor, ...]: ``(mean, std)`` when ``sk`` is false;
-        otherwise ``(mean, std, skewness, excess_kurtosis)``. Each result
+        otherwise ``(mean, std, skewness, kurtosis)``. Each result
         retains singleton spatial dimensions.
     """
     # Return the first 4 moments of the data provided
     mean = torch.mean(d, dim=[3, 4], keepdim=True)
     diffs = d - mean
+    n = diffs.shape[3] * diffs.shape[4]
+    denom = (n - 1) if bessel else n
     var = (
         torch.linalg.vector_norm(diffs, dim=[3, 4], keepdim=True).square()
-        / (diffs.shape[3] * diffs.shape[4])
+        / denom
     )
     std = torch.sqrt(var + 1e-12)
 
     if sk:
-        # Reuse private temporaries when backward does not need their values.
-        normalize = diffs.div if diffs.requires_grad else diffs.div_
-        zscores = normalize(std)
+        pop_var = torch.linalg.vector_norm(diffs, dim=[3, 4], keepdim=True).square() / n
+        nonzero = pop_var > 0
+        # Mask before sqrt so backward does not evaluate 0.5 / sqrt(0).
+        safe_std = torch.sqrt(torch.where(nonzero, pop_var, torch.ones_like(pop_var)))
+        zscores = diffs / safe_std
         squares = zscores * zscores
-        kurtoses = (
-            torch.linalg.vector_norm(squares, dim=[3, 4], keepdim=True).square()
-            / (diffs.shape[3] * diffs.shape[4]) - 3.0
-        )  # excess kurtosis, should be 0 for Gaussian
-        multiply = squares.mul if squares.requires_grad else squares.mul_
-        skews = torch.mean(multiply(zscores), dim=[3, 4], keepdim=True)
+        kurtoses = torch.where(
+            nonzero,
+            torch.linalg.vector_norm(squares, dim=[3, 4], keepdim=True).square() / n,
+            torch.zeros_like(pop_var),
+        )
+        skews = torch.where(
+            nonzero,
+            torch.mean(squares * zscores, dim=[3, 4], keepdim=True),
+            torch.zeros_like(pop_var),
+        )
         return mean, std, skews, kurtoses
     else:
         return mean, std
@@ -218,11 +238,19 @@ def ical_stat(x, p=16, s=4):
     # Merge separably: blocks into g x p row strips, then strips into patches.
     _, m2, m3, m4 = merge(merge(block_stats, 3, g * g), 2, g * g * k)
 
-    std = torch.sqrt(m2 / (p * p) + 1e-12)
-    skews = m3 / (p * p) / std**3
-    kurt = m4 / (p * p) / std**4 - 3.0  # excess kurtosis, should be 0 for Gaussian
+    n = p * p
+    std = torch.sqrt(m2 / (n - 1) + 1e-12)
+    nonzero = m2 > 0
+    # Mask before sqrt so backward does not evaluate 0.5 / sqrt(0).
+    safe_std = torch.sqrt(torch.where(nonzero, m2 / n, torch.ones_like(m2)))
+    skews = torch.where(
+        nonzero, m3 / n / safe_std**3, torch.zeros_like(m2)
+    )
+    kurt = torch.where(
+        nonzero, m4 / n / safe_std**4, torch.zeros_like(m2)
+    )
 
-    return std, skews, kurt  # different with original version
+    return std, skews, kurt
 
 
 def ical_std(x, p=16, s=4):
@@ -239,7 +267,7 @@ def ical_std(x, p=16, s=4):
     """
     B, C, H, W = x.shape
     x1 = extract_patches_2d(x, patch_shape=[p, p], step=[s, s])
-    mean, std = get_moments(x1)
+    mean, std = get_moments(x1, bessel=True)
     rows, cols = (H - (p - s)) // s, (W - (p - s)) // s
     mean, std = (
         v.flatten(2).transpose(1, 2).reshape(B, C, rows, cols) for v in (mean, std)
@@ -289,11 +317,21 @@ def hi_index(ref_img, dst_img):
     x2 = math_util.batch_ifftshift2d(x1 * csf)
     dst = torch.fft.ifft2(x2).real
 
-    m1_1, std_1 = ical_std(ref)
+    m1_1, _ = ical_std(ref, p=16, s=4)
     B, C, H1, W1 = m1_1.shape
 
-    std_1 = (-MAX(-std_1) / 2)[:, :, :H1, :W1]
-    _, std_2 = ical_std(dst - ref)
+    _, s8 = ical_std(ref, p=8, s=4)
+    s8 = s8[:, :, :H1, :W1]
+    std_1 = s8.clone()
+    # Matches ical_std.c neighborhood minimum over offsets (0, 0), (0, 5), (5, 0), (5, 5)
+    # on the 4-pixel block grid.
+    for di, dj in ((0, 1), (1, 0), (1, 1)):
+        sh = s8[:, :, di:, dj:]
+        if sh.shape[-2] > 0 and sh.shape[-1] > 0:
+            std_1[:, :, : sh.shape[-2], : sh.shape[-1]] = torch.minimum(
+                std_1[:, :, : sh.shape[-2], : sh.shape[-1]], sh
+            )
+    _, std_2 = ical_std(dst - ref, p=16, s=4)
 
     BSIZE = 16
     eps = 1e-12
@@ -312,14 +350,20 @@ def hi_index(ref_img, dst_img):
     msk[idx1] = Ci_dst[idx1] - (C_slope * (Ci_ref[idx1] - Ci_thrsh) + Cd_thrsh)
     msk[idx2] = Ci_dst[idx2] - Cd_thrsh
 
-    win = torch.ones((1, 1, BSIZE, BSIZE)).repeat(C, 1, 1, 1).to(ref.device) / BSIZE**2
+    win = torch.ones((1, 1, BSIZE, BSIZE), dtype=ref.dtype, device=ref.device).repeat(C, 1, 1, 1) / BSIZE**2
     xx = (ref_img - dst_img) ** 2
 
-    lmse = F.conv2d(xx, win, stride=4, padding=0, groups=C)
+    # Match MATLAB imfilter(..., 'symmetric', 'same', 'conv') for an even 16x16 kernel.
+    xx_pad = _pad_symmetric(xx, 7, 8, 7, 8)
+    lmse = F.conv2d(xx_pad, win, stride=1, padding=0, groups=C)
 
-    mp = msk * lmse
-    B, C, H, W = mp.shape
-    return torch.norm(mp.reshape(B, C, -1), dim=2) / math.sqrt(H * W) * 200
+    msk_full = torch.zeros((B, C, H, W), dtype=msk.dtype, device=msk.device)
+    msk_full[:, :, : H1 * 4, : W1 * 4] = msk.repeat_interleave(4, dim=2).repeat_interleave(4, dim=3)
+    mp = msk_full * lmse
+    if H > 2 * BSIZE + 1 and W > 2 * BSIZE + 1:
+        mp = mp[:, :, BSIZE : H - BSIZE - 1, BSIZE : W - BSIZE - 1]
+    _, _, mp_h, mp_w = mp.shape
+    return torch.norm(mp.reshape(B, C, -1), dim=2) / math.sqrt(mp_h * mp_w) * 200
 
 
 def gaborconvolve(im):
@@ -361,8 +405,9 @@ def gaborconvolve(im):
     # Matrix values contain *normalised* radius from centre.
     radius = np.sqrt(x**2 + y**2)
     # Get rid of the 0 radius value in the middle
-    radius[int(np.round(rows / 2 + 1)), int(np.round(cols / 2 + 1))] = 1
-    radius = np.log(radius + 1e-12)
+    center_r, center_c = rows // 2, cols // 2
+    radius[center_r, center_c] = 1
+    radius = np.log(radius)
 
     # Matrix values contain polar angle.
     theta = np.arctan2(-y, x)
@@ -380,7 +425,7 @@ def gaborconvolve(im):
         tmp = -(2 * np.log(sigmaOnf) ** 2)
         tmp2 = np.log(rfo)
         logGabors.append(np.exp((radius - tmp2) ** 2 / tmp))
-        logGabors[s][int(np.round(rows / 2)), int(np.round(cols / 2))] = 0
+        logGabors[s][center_r, center_c] = 0
 
     E0 = [[], [], [], []]
     for o in range(norient):
@@ -423,14 +468,21 @@ def lo_index(ref, dst):
         for gb_j in range(5):
             stdref, skwref, krtref = ical_stat(math_util.abs(gabRef[gb_i][gb_j]))
             stddst, skwdst, krtdst = ical_stat(math_util.abs(gabDst[gb_i][gb_j]))
-            mp = mp + s[gb_i] * (
+            mp = mp + s[gb_j] * (
                 torch.abs(stdref - stddst)
                 + 2 * torch.abs(skwref - skwdst)
                 + torch.abs(krtref - krtdst)
             )
 
-    B, C, rows, cols = mp.shape
-    return torch.norm(mp.reshape(B, C, -1), dim=2) / np.sqrt(rows * cols)
+    BSIZE = 16
+    B, C, H, W = ref.shape
+    _, _, rows, cols = mp.shape
+    mp_full = torch.zeros((B, C, H, W), dtype=mp.dtype, device=mp.device)
+    mp_full[:, :, : rows * 4, : cols * 4] = mp.repeat_interleave(4, dim=2).repeat_interleave(4, dim=3)
+    if H > 2 * BSIZE + 1 and W > 2 * BSIZE + 1:
+        mp_full = mp_full[:, :, BSIZE : H - BSIZE - 1, BSIZE : W - BSIZE - 1]
+    _, _, mp_h, mp_w = mp_full.shape
+    return torch.norm(mp_full.reshape(B, C, -1), dim=2) / math.sqrt(mp_h * mp_w)
 
 
 @ARCH_REGISTRY.register()
@@ -465,12 +517,11 @@ class MAD(torch.nn.Module):
         if self.test_y_channel and ref.shape[1] == 3:
             ref = to_y_channel(ref, 255.0)
             dst = to_y_channel(dst, 255.0)
-            self.channels = 1
         else:
             ref = ref * 255
             dst = dst * 255
 
-        # keep the fractional powers below differentiable at HI == 0 or LO == 0
+        # Keep the fractional powers below differentiable at HI == 0 or LO == 0.
         HI = hi_index(ref, dst).clamp_min(1e-8)
         LO = lo_index(ref, dst).clamp_min(1e-8)
         thresh1 = 2.55

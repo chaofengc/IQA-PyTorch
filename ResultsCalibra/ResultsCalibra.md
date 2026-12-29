@@ -28,7 +28,8 @@ We random select 5 pairs of images from TID2013 for results calibration. Images 
 | NLPD(ours imported)                                 | 0.5616                    | 0.0139           | 0.0110  | 0.3033  | 0.4335   |
 | VSI<sup>[8](#fn8)</sup>(opt)                        | 0.9139                    | 0.9620           | 0.9922  | 0.9571  | 0.9262   |
 | VSI(ours imported)                                  | 0.9244                    | 0.9497           | 0.9877  | 0.9541  | 0.9348   |
-| MAD<sup>[10](#fn10)</sup>(ours imported)            | 194.6442                  | 68.7580           | 25.6266  | 94.7598 | 195.3167 |
+| MAD<sup>[10](#fn10)</sup>(org)                      | 155.2874                  | 82.8445           | 33.6594  | 93.5813 | 134.4481 |
+| MAD<sup>[10](#fn10)</sup>(ours imported)            | 155.2902                  | 82.8566           | 33.6961  | 93.5813 | 134.4600 |
 | NIQE<sup>[11](#fn11)</sup>(org)                     | 15.7536                   | 3.6549           | 3.2355  | 3.1840  | 8.6352   |
 | NIQE(ours imported)                                 | 15.6530                   | 3.6541           | 3.2343  | 3.2076  | 9.1060   |
 | ILNIQE(org)                                         | 113.4801                  | 23.9968          | 19.9750 | 22.4493 | 56.6721  | 10s            |
@@ -73,7 +74,7 @@ We random select 5 pairs of images from TID2013 for results calibration. Images 
 - different down-sampling operations
 
 <a name="fn9">[9]</a> We use rgb2gray function as input of original CW-SSIM matlab script. The number of level is 4 and orientation is 8.<br>
-<a name="fn10">[10]</a> We use rgb2yiq function as input, and the original MAD matlab script is not available.<br>
+<a name="fn10">[10]</a> The official 2011 MATLAB `MAD_index.m` reference (with `ical_std.c` / `ical_stat.c` MEX logic) is evaluated independently on each RGB channel and averaged (`155.2874, 82.8445, 33.6594, 93.5813, 134.4481`), computed via a NumPy/SciPy port of `MAD_index.m` linked against the `gcc`-compiled C sources in column-major order. Using the original MATLAB `rgb2gray` input instead gives `152.7177, 0.0000, 0.0000, 88.0737, 113.8503` (`I04`/`I06` have `HI=0`, so `MAD=0`). Our PyTorch implementation (`test_y_channel=False` by default, returning the mean of the 3 RGB channel scores) now matches the official reference to within `0.0367` max abs diff after fixing: (a) `ical_std`/`ical_stat` `(B, C, rows, cols)` map layout, (b) the extra transpose in `make_csf` for non-square images, (c) `lo_index` scale weight indexing (`s[gb_j]` instead of `s[gb_i]`), (d) the 8x8 min-std, Bessel correction, and pixel-level symmetric `lmse` with `BSIZE=16` border cropping, and (e) the off-by-one DC center index in `gaborconvolve`. Note that scores intentionally differ from `IQA-optimization`, which shares bugs (a)--(e).<br>
 <a name="fn11">[11]</a> We use rgb2gray function as input of original NIQE matlab script.<br>
 <a name="fn12">[12]</a> We use rgb2gray function images as input of original BRISQUE matlab script.<br>
 <a name="fn13">[13]</a> Results have about ±2% difference with tensorflow codes because of some detailed implementation differences between TensorFlow and PyTorch. For example, PyTorch does not support gaussian interpolation, different default epsilon value, etc.<br>
