@@ -93,6 +93,6 @@ References
 * `SSIM architecture source
   <https://github.com/chaofengc/IQA-PyTorch/blob/main/pyiqa/archs/ssim_arch.py>`_
 * `Shared RGB preprocessing
-  <https://github.com/chaofengc/IQA-PyTorch/blob/main/pyiqa/archs/func_util.py>`_
+  <https://github.com/chaofengc/IQA-PyTorch/blob/main/pyiqa/matlab_utils/statistics.py#L13>`_
 * `scikit-image structural_similarity API
   <https://scikit-image.org/docs/stable/api/skimage.metrics.html#skimage.metrics.structural_similarity>`_
