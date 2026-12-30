@@ -2,7 +2,6 @@ import argparse
 import yaml
 import csv
 import pandas as pd
-from itertools import chain
 
 from pyiqa.data import build_dataset, build_dataloader
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
@@ -12,16 +11,6 @@ from pyiqa.metrics import calculate_plcc, calculate_srcc, calculate_krcc
 from tqdm import tqdm
 import torch
 from pyiqa import create_metric
-
-
-def flatten_list(list_of_list):
-    if isinstance(list_of_list, list):
-        if isinstance(list_of_list[0], list):
-            return list(chain.from_iterable(list_of_list))
-        else:
-            return list_of_list
-    else:
-        return [list_of_list]
 
 
 def str_to_bool(s: str) -> bool:
@@ -200,10 +189,13 @@ def main():
                     else:
                         iqa_score = iqa_model(data['img'])
 
-                    if not torch.isnan(iqa_score).any():
-                        iqa_score = iqa_score.squeeze().cpu().tolist()
-                        gt_labels += flatten_list(data['mos_label'].cpu().tolist())
-                        result_scores += flatten_list(iqa_score)
+                    # An undefined score (e.g. NIQE on a flat image) only
+                    # invalidates its own pair, independent of the batch size.
+                    scores = iqa_score.flatten().cpu()
+                    labels = data['mos_label'].flatten().cpu()
+                    valid = ~torch.isnan(scores)
+                    gt_labels.extend(labels[valid].tolist())
+                    result_scores.extend(scores[valid].tolist())
                 except:
                     print(
                         f'Error in testing {metric_name} on {dataset_name}: {data["img_path"]}'
