@@ -6,10 +6,21 @@ import sys
 import pytest
 import torch
 
+from .device_utils import preferred_device
+
 
 @pytest.fixture(scope='module')
 def device() -> torch.device:
-    return torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    return preferred_device()
+
+
+@pytest.fixture(params=['accelerator', 'cpu'])
+def comparison_device(request, device):
+    if request.param == 'cpu':
+        return torch.device('cpu')
+    if device.type == 'cpu':
+        pytest.skip('No CUDA or MPS device available')
+    return device
 
 
 @pytest.fixture(params=[None, 'https://hf-mirror.com'], ids=['default', 'mirror'])

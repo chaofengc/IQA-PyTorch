@@ -25,7 +25,15 @@ def time_benchmark(device, col_name=None):
         'topiq_nr-face-v1',
         'topiq_nr_swin-face',
     ]
-    use_cuda = torch.device(device).type == 'cuda'
+    backend = torch.device(device).type
+
+    def synchronize():
+        if backend == 'cuda':
+            torch.cuda.synchronize(device)
+        elif backend == 'mps':
+            torch.mps.synchronize()
+
+    use_cuda = backend == 'cuda'
     if not use_cuda:
         exclude_filters += ['qalign', 'qalign_4bit', 'qalign_8bit']
     metric_list = pyiqa.list_models(exclude_filters=exclude_filters)
@@ -39,12 +47,10 @@ def time_benchmark(device, col_name=None):
         pbar.set_description(f'Testing {metric_name} on {device}')
         process_time = []
         for img_path in file_list:
-            if use_cuda:
-                torch.cuda.synchronize(device)
+            synchronize()
             start_time = perf_counter()
             metric_func(img_path, img_path)
-            if use_cuda:
-                torch.cuda.synchronize(device)
+            synchronize()
             process_time.append(perf_counter() - start_time)
 
         # Exclude the first image as a warm-up.
@@ -61,8 +67,15 @@ def time_benchmark(device, col_name=None):
 
 
 if __name__ == '__main__':
+    if __package__:
+        from .device_utils import preferred_device
+    else:
+        from device_utils import preferred_device
+
     parser = argparse.ArgumentParser()
-    parser.add_argument('-d', '--device', type=str, default='cuda', help='test device.')
+    parser.add_argument(
+        '-d', '--device', type=str, default=preferred_device().type, help='test device.'
+    )
     parser.add_argument(
         '-c', '--col_name', type=str, default=None, help='Result column name.'
     )

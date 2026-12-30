@@ -1,5 +1,6 @@
 import copy
 import weakref
+from functools import wraps
 from pathlib import Path
 
 import pandas as pd
@@ -77,21 +78,10 @@ def calibration_batches():
 
 
 @pytest.mark.parametrize('layer_type', ['encoder', 'decoder'])
-@pytest.mark.parametrize(
-    'device',
-    [
-        'cpu',
-        pytest.param(
-            'cuda',
-            marks=pytest.mark.skipif(
-                not torch.cuda.is_available(), reason='GPU not available'
-            ),
-        ),
-    ],
-)
-def test_topiq_attention_without_weights(layer_type, device, monkeypatch):
+def test_topiq_attention_without_weights(layer_type, comparison_device, monkeypatch):
     from pyiqa.archs.topiq_arch import TransformerDecoderLayer, TransformerEncoderLayer
 
+    device = comparison_device
     layer_class = (
         TransformerEncoderLayer if layer_type == 'encoder' else TransformerDecoderLayer
     )
@@ -165,11 +155,31 @@ def test_topiq_releases_processed_features(metric_name):
     assert checked_levels == list(reversed(range(len(metric.net.weight_pool))))
 
 
+def _mps_fallback(test):
+    """Retry unsupported MPS operations on CPU, never numerical failures."""
+
+    @wraps(test)
+    def run(*, device, **kwargs):
+        try:
+            return test(device=device, **kwargs)
+        except (TypeError, NotImplementedError) as exc:
+            message = str(exc)
+            if device.type != 'mps' or not (
+                "MPS framework doesn't support float64" in message
+                or 'not currently implemented for the MPS device' in message
+            ):
+                raise
+        return test(device=torch.device('cpu'), **kwargs)
+
+    return run
+
+
 @pytest.mark.calibration
 @pytest.mark.parametrize(
     'metric_name',
     metrics_with_official_results().index.drop(['lar_iqa', 'lar_iqa-mlp']),
 )
+@_mps_fallback
 def test_match_official_with_given_cases(calibration_batches, metric_name, device):
     official = metrics_with_official_results().loc[metric_name]
     metric = pyiqa.create_metric(metric_name, device=device)
@@ -207,7 +217,6 @@ def _eval_metric(name, device, **kwargs):
     return metric
 
 
-@pytest.mark.skipif(not torch.cuda.is_available(), reason='GPU not available')
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -225,19 +234,22 @@ def _eval_metric(name, device, **kwargs):
         ]
     ),
 )
-def test_cpu_gpu_consistency(metric_name):
+@_mps_fallback
+def test_cpu_gpu_consistency(metric_name, device):
     """Test if the metric results are consistent between CPU and GPU.
     ahiq, fid, vsi are not tested because:
         1. ahiq uses random patch sampling;
         2. fid requires directory inputs;
         3. vsi will output NaN with random input.
     """
+    if device.type == 'cpu':
+        pytest.skip(f'No supported GPU backend for {metric_name}')
     x_cpu = torch.rand(1, 3, 224, 224)
     y_cpu = torch.rand_like(x_cpu)
     metric_cpu = _eval_metric(metric_name, 'cpu')
-    metric_gpu = _eval_metric(metric_name, 'cuda')
+    metric_gpu = _eval_metric(metric_name, device)
     score_cpu = metric_cpu(x_cpu, y_cpu)
-    score_gpu = metric_gpu(x_cpu.cuda(), y_cpu.cuda())
+    score_gpu = metric_gpu(x_cpu.to(device), y_cpu.to(device))
 
     assert torch.allclose(score_cpu, score_gpu.cpu(), atol=ATOL, rtol=RTOL), (
         f'Metric {metric_name} results mismatch between CPU and GPU.'
@@ -264,6 +276,7 @@ def test_cpu_gpu_consistency(metric_name):
         ]
     ),
 )
+@_mps_fallback
 def test_gradient_backward(metric_name, device):
     """Test if the metric can be used in a gradient descent process.
     pi, nrqm and fid are not tested because they are not differentiable.
@@ -298,6 +311,7 @@ def test_gradient_backward(metric_name, device):
         exclude_filters=['sfid', 'fid', 'fid_dinov2', 'inception_score', 'clipscore']
     ),
 )
+@_mps_fallback
 def test_forward(metric_name, device):
     if 'qalign' in metric_name and device.type != 'cuda':
         pytest.skip('Q-Align requires CUDA')

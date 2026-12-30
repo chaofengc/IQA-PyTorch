@@ -176,38 +176,21 @@ def _load_batch(filenames):
         'diivine',
     ],
 )
-def test_matlab_batch(name, matlab_scores):
-    if torch.cuda.is_available():
-        device = 'cuda'
-    elif torch.backends.mps.is_available():
-        device = 'mps'
-    else:
-        device = 'cpu'
+def test_matlab_batch(name, matlab_scores, device):
     files = ['I03.bmp', 'I19.bmp']
     metric = pyiqa.create_metric(name, device=device)
     score = metric(*_load_batch(files))
-    assert score.device.type == device
+    assert score.device.type == device.type
     expected = torch.tensor([float(matlab_scores[name][f]) for f in files])
     atol = {'sseq': 0.01, 'diivine': 0.05}.get(name, 0.0005)
     torch.testing.assert_close(score.cpu(), expected, atol=atol, rtol=0)
 
 
 @pytest.mark.calibration
-@pytest.mark.parametrize(
-    'device',
-    [
-        'cpu',
-        pytest.param(
-            'mps',
-            marks=pytest.mark.skipif(
-                not torch.backends.mps.is_available(), reason='MPS unavailable'
-            ),
-        ),
-    ],
-)
-def test_dss_matlab_scores(device, matlab_scores):
+def test_dss_matlab_scores(comparison_device, matlab_scores):
+    device = comparison_device
     metric = pyiqa.create_metric('dss', device=device)
     for filename, expected in matlab_scores['dss'].items():
         score = metric(*_load_batch([filename]))
-        assert score.device.type == device
+        assert score.device.type == device.type
         assert score.item() == pytest.approx(float(expected), abs=1e-6), filename
