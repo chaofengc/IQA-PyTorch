@@ -159,6 +159,7 @@ def _load_batch(filenames):
 
 
 @pytest.mark.calibration
+@pytest.mark.network
 @pytest.mark.parametrize(
     'name',
     [

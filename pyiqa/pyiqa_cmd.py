@@ -1,9 +1,8 @@
 import argparse
 from pyiqa.api_helpers import create_metric, list_models
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
-from pyiqa.utils import scandir_images
+from pyiqa.utils.img_util import image_paths
 
-import os
 from tqdm import tqdm
 import numpy as np
 from datetime import datetime
@@ -12,29 +11,43 @@ from pprint import pprint
 
 def main():
     """Evaluate one or more metrics from image paths or directories."""
-    parser = argparse.ArgumentParser(description='Test image quality metrics')
+    parser = argparse.ArgumentParser(
+        description='Test image quality metrics', allow_abbrev=False
+    )
 
     # required input arguments
     parser.add_argument('metric', nargs='*', help='Name(s) of metric(s) to evaluate')
-    parser.add_argument('-t', '--target', type=str, help='Path to target image file or folder')
     parser.add_argument(
-        '-r', '--ref', type=str, default=None, help='Path to reference image file or folder (optional)'
+        '-t', '--target', type=str, help='Path to target image file or folder'
+    )
+    parser.add_argument(
+        '-r',
+        '--ref',
+        type=str,
+        default=None,
+        help='Path to reference image file or folder (optional)',
     )
 
     # metric specific options
     parser.add_argument(
-        '--isc_splits', type=int, default=10, help='Number of splits for Inception Score calculation'
+        '--isc_splits',
+        type=int,
+        default=10,
+        help='Number of splits for Inception Score calculation',
     )
     parser.add_argument(
         '--fid_mode',
         type=str,
         default='clean',
-        help='Image resize mode for FID: clean, legacy_pytorch, or legacy_tensorflow'
+        help='Image resize mode for FID: clean, legacy_pytorch, or legacy_tensorflow',
     )
 
     # common options
     parser.add_argument(
-        '--device', type=str, default=None, help='Device to run metrics on (e.g., cpu, cuda)'
+        '--device',
+        type=str,
+        default=None,
+        help='Device to run metrics on (e.g., cpu, cuda)',
     )
     parser.add_argument(
         '-v', '--verbose', action='store_true', help='Enable verbose output'
@@ -43,11 +56,36 @@ def main():
         '-ls', '--list_models', action='store_true', help='List available metric models'
     )
 
-    args, unknown_args = parser.parse_known_args()
+    args = parser.parse_args()
 
     if args.list_models:
         pprint(list_models(), compact=True)
         return
+
+    if not args.metric or not args.target:
+        parser.error('Specify at least one metric and --target')
+    for name in args.metric:
+        if name not in DEFAULT_CONFIGS:
+            parser.error(f'Unknown metric: {name}')
+        config = DEFAULT_CONFIGS[name]
+        if not args.ref and (
+            config.get('metric_mode') == 'FR' or config['metric_opts']['type'] == 'FID'
+        ):
+            parser.error(f'{name} requires --ref')
+
+    image_metrics = [
+        DEFAULT_CONFIGS[name]
+        for name in args.metric
+        if DEFAULT_CONFIGS[name]['metric_opts']['type'] not in ('FID', 'InceptionScore')
+    ]
+    if image_metrics:
+        needs_pairs = any(config.get('metric_mode') == 'FR' for config in image_metrics)
+        try:
+            target_list, ref_list = image_paths(
+                args.target, args.ref if needs_pairs else None
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
 
     def get_time():
         return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -76,19 +114,6 @@ def main():
     if not metric_func_list:
         pprint(results)
         return
-
-    needs_pairs = any(func.metric_mode == 'FR' for func in metric_func_list.values())
-    if os.path.isdir(args.target):
-        target_list = scandir_images(args.target)
-        if needs_pairs and args.ref is not None:
-            ref_list = scandir_images(args.ref)
-            assert len(target_list) == len(ref_list), (
-                'Number of images in target and reference folders must be the same'
-            )
-    else:
-        target_list = [args.target]
-        if args.ref is not None:
-            ref_list = [args.ref]
 
     for metric, func in metric_func_list.items():
         pbar = tqdm(total=len(target_list), unit='image')

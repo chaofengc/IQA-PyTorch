@@ -174,6 +174,7 @@ def _mps_fallback(test):
     return run
 
 
+@pytest.mark.network
 @pytest.mark.calibration
 @pytest.mark.parametrize(
     'metric_name',
@@ -217,6 +218,9 @@ def _eval_metric(name, device, **kwargs):
     return metric
 
 
+@pytest.mark.slow
+@pytest.mark.network
+@pytest.mark.gpu
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -256,6 +260,8 @@ def test_cpu_gpu_consistency(metric_name, device):
     )
 
 
+@pytest.mark.slow
+@pytest.mark.network
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -305,6 +311,8 @@ def test_gradient_backward(metric_name, device):
         torch.cuda.empty_cache()
 
 
+@pytest.mark.slow
+@pytest.mark.network
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(

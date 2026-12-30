@@ -84,7 +84,9 @@ pyiqa fid_dinov2 -t generated/ -r reference/ --device cpu
 
 Each of `fid`, `sfid`, and `fid_dinov2` returns one score for the two folders.
 Their image counts can differ. If the same command also requests a paired
-metric such as `psnr`, the folders must contain matching image pairs.
+metric such as `psnr`, both folders must contain the same relative image paths,
+including extensions and subdirectories. The CLI reports missing and extra paths
+before loading models. Two explicitly specified files can have different names.
 
 ### Advanced Usage with Codes
 
@@ -131,6 +133,10 @@ loss = 1 - ssim_loss(img_tensor_x, img_tensor_y)   # ssim is not lower better
 
 A scalar `loss_weight` scales the result after `loss_reduction`. For example, `loss_weight=0.5` halves both the loss and its gradients.
 
+For scores shaped `(N,)` or `(N, 1)`, pass a tensor of `N` weights on the same
+device as the scores. The default weighted mean divides the sum of weighted scores
+by the sum of weights. Use `loss_reduction='none'` to keep each weighted score.
+
 #### Use custom settings and weights 
 
 We also provide a flexible way to use custom settings and weights in case you want to retrain or fine-tune the models. 
@@ -147,7 +153,7 @@ iqa_metric.load_weights('path/to/weights.pth', weight_keys='params')
 Example test script with input directory/images and reference directory/images. 
 ```bash
 # example for FR metric with dirs
-python inference_iqa.py -m LPIPS[or lpips] -t ./ResultsCalibra/dist_dir[dist_img] -r ./ResultsCalibra/ref_dir[ref_img]
+python inference_iqa.py -m lpips -t ./ResultsCalibra/dist_dir -r ./ResultsCalibra/ref_dir
 
 # example for NR metric with single image
 python inference_iqa.py -m brisque -t ./ResultsCalibra/dist_dir/I03.bmp
@@ -238,6 +244,28 @@ print(dataset[0]['img'].shape)
 ### Results Calibration
 
 Please refer to the [results calibration](./ResultsCalibra/ResultsCalibra.md) to verify the correctness of the python implementations compared with official scripts in matlab or python.
+
+### Running tests
+
+From a checkout, run `pip install -e ".[dev]"`. Run `pre-commit install` to enable
+Ruff linting and formatting on staged Python files in your development environment.
+
+| Command | Coverage | When CI runs it |
+| --- | --- | --- |
+| `make lint test_fast` | Ruff and offline regression tests | Pull requests, main pushes and every other test run |
+| `make test_integration` | Selected pretrained metrics, gradients and accelerator comparisons | Nightly at 03:27 UTC |
+| `make test_cal` | Official and MATLAB reference scores, updates `ResultsCalibra/calibration_summary.csv` | Version tags matching `v*` |
+| `make test_all` | All tests, including large models and external datasets | Local only |
+
+Before publishing a release, select **Tests → Run workflow → calibration** in
+GitHub Actions. The workflow uploads the calibration summary. You can also
+select **integration** to run the nightly checks manually.
+
+The default runner uses CPU. To include nightly CUDA or MPS comparisons, set the
+repository variable `IQA_GPU_RUNNER` to a trusted Linux or macOS runner label with
+Python, accelerator-enabled PyTorch and torchvision installed. Accelerator checks
+skip on CPU. Use pytest markers `slow`, `network`, `dataset`, `gpu` and
+`calibration` to select specific groups locally.
 
 ### ⏬ Download Benchmark Datasets
 

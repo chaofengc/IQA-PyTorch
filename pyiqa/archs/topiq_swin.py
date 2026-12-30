@@ -22,6 +22,7 @@ from typing import Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from timm.data import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
 from timm.models._builder import build_model_with_cfg
@@ -163,7 +164,7 @@ def checkpoint_filter_fn(state_dict, model, adapt_layer_scale=False):
         state_dict = state_dict['model']
 
     if 'visual.class_embedding' in state_dict:
-        return _convert_openai_clip(state_dict, model)
+        raise ValueError('OpenAI CLIP checkpoints are incompatible with TOPIQ Swin')
 
     for k, v in state_dict.items():
         if 'patch_embed.proj.weight' in k and len(v.shape) < 4:
@@ -684,7 +685,8 @@ class BasicLayer(nn.Module):
             Transformed tensor or feature representation; shape follows the layer configuration.
         """
         if self.grad_checkpointing and not torch.jit.is_scripting():
-            x = checkpoint_seq(self.blocks, x)
+            for block in self.blocks:
+                x = checkpoint(block, x, use_reentrant=False)
         else:
             x = self.blocks(x)
         if self.downsample is not None:

@@ -8,6 +8,8 @@ import yaml
 from pyiqa import load_dataset
 from pyiqa.data import build_dataloader, build_dataset
 
+pytestmark = [pytest.mark.dataset, pytest.mark.slow]
+
 CONFIG = Path(__file__).resolve().parents[1] / 'pyiqa/default_dataset_configs.yml'
 with CONFIG.open() as file:
     DATASETS = yaml.safe_load(file)
@@ -43,6 +45,7 @@ def test_datasets_loading(name):
     'name',
     [name for name, opts in DATASETS.items() if opts['type'] == 'GeneralFRDataset'],
 )
+@pytest.mark.network
 def test_fr_datasets_loading(name):
     dataset = load_dataset(name)
     i, j = (-1, -2) if name == 'live' else (0, 1)

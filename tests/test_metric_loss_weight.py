@@ -19,3 +19,39 @@ def test_scalar_loss_weight_scales_scores_and_gradients(reduction):
     (expected_grad,) = torch.autograd.grad(expected.sum(), target)
     (actual_grad,) = torch.autograd.grad(actual.sum(), target)
     torch.testing.assert_close(actual_grad, expected_grad)
+
+
+@pytest.mark.parametrize('reduction', ['none', 'mean', 'sum'])
+def test_per_sample_psnr_weights(reduction):
+    target = torch.tensor([0.25, 0.5]).view(2, 1, 1, 1).requires_grad_()
+    ref = torch.zeros_like(target)
+    weights = torch.tensor([1.0, 3.0])
+    metric = pyiqa.create_metric(
+        'psnr',
+        device='cpu',
+        as_loss=True,
+        loss_weight=weights,
+        loss_reduction=reduction,
+    )
+    expected = metric.net(target, ref) * weights
+    if reduction == 'mean':
+        expected = expected.sum() / weights.sum()
+    elif reduction == 'sum':
+        expected = expected.sum()
+    actual = metric(target, ref)
+    torch.testing.assert_close(actual, expected)
+    torch.testing.assert_close(
+        torch.autograd.grad(actual.sum(), target),
+        torch.autograd.grad(expected.sum(), target),
+    )
+
+
+def test_weighted_column_and_channel_means():
+    from pyiqa.losses.loss_util import weight_reduce_loss
+
+    scores = torch.tensor([[2.0], [6.0]])
+    weights = torch.tensor([1.0, 3.0])
+    assert weight_reduce_loss(scores, weights) == 5
+    assert weight_reduce_loss(scores.expand(2, 3), weights[:, None]) == 5
+    with pytest.raises(ValueError, match='Weight shape'):
+        weight_reduce_loss(scores, torch.ones(3))

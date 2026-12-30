@@ -1,7 +1,7 @@
 import argparse
-import glob
 import os
 from pyiqa import create_metric
+from pyiqa.utils.img_util import image_paths
 from tqdm import tqdm
 import csv
 from time import time
@@ -11,9 +11,9 @@ import torch
 
 def main():
     """Inference demo for pyiqa."""
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument(
-        '-t', '--target', type=str, default=None, help='input image/folder path.'
+        '-t', '--target', type=str, required=True, help='input image/folder path.'
     )
     parser.add_argument(
         '-r',
@@ -38,7 +38,7 @@ def main():
         '-m',
         '--metric_name',
         type=str,
-        default='PSNR',
+        default='psnr',
         help='IQA metric name, case sensitive.',
     )
     parser.add_argument(
@@ -63,14 +63,19 @@ def main():
     )
     metric_mode = iqa_model.metric_mode
 
-    if os.path.isfile(args.target):
-        input_paths = [args.target]
-        if args.ref is not None:
-            ref_paths = [args.ref]
-    else:
-        input_paths = sorted(glob.glob(os.path.join(args.target, '*')))
-        if args.ref is not None:
-            ref_paths = sorted(glob.glob(os.path.join(args.ref, '*')))
+    is_fid = 'fid' in metric_name
+    if is_fid and (
+        not args.ref or not all(map(os.path.isdir, (args.target, args.ref)))
+    ):
+        parser.error('FID requires target and reference directories')
+    if metric_mode == 'FR' and not args.ref:
+        parser.error(f'{metric_name} requires --ref')
+    try:
+        input_paths, ref_paths = image_paths(
+            args.target, args.ref if metric_mode == 'FR' else None
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
 
     if args.save_file:
         sf = open(args.save_file, 'w')
@@ -78,7 +83,7 @@ def main():
 
     avg_score = 0
     test_img_num = len(input_paths)
-    if 'fid' not in metric_name:
+    if not is_fid:
         pbar = tqdm(total=test_img_num, unit='image')
         for idx, img_path in enumerate(input_paths):
             img_name = os.path.basename(img_path)
@@ -102,9 +107,6 @@ def main():
         pbar.close()
         avg_score /= test_img_num
     else:
-        assert os.path.isdir(args.target) and os.path.isdir(args.ref), (
-            'input path must be a folder for FID.'
-        )
         avg_score = iqa_model(args.target, args.ref)
 
     if args.verbose and torch.cuda.is_available():

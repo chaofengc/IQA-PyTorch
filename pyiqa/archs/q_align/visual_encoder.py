@@ -224,55 +224,23 @@ class MplugOwlVisionAttention(nn.Module):
             mixed_qkv[1],
             mixed_qkv[2],
         )
-        # if self.config.use_flash_attn and flash_attn_func is not None:
-        if False:
-            # [b*sq, np, hn]
-            query_states = query_states.permute(0, 2, 1, 3).contiguous()
-            query_states = query_states.view(query_states.size(0) * query_states.size(1), query_states.size(2), -1)
+        # Take the dot product between "query" and "key" to get the raw attention scores.
+        attention_scores = torch.matmul(query_states, key_states.transpose(-1, -2))
 
-            key_states = key_states.permute(0, 2, 1, 3).contiguous()
-            key_states = key_states.view(key_states.size(0) * key_states.size(1), key_states.size(2), -1)
+        attention_scores = attention_scores * self.scale
 
-            value_states = value_states.permute(0, 2, 1, 3).contiguous()
-            value_states = value_states.view(value_states.size(0) * value_states.size(1), value_states.size(2), -1)
+        # Normalize the attention scores to probabilities.
+        attention_probs = torch.softmax(attention_scores, dim=-1)
 
-            cu_seqlens = torch.arange(
-                0, (bsz + 1) * seq_len, step=seq_len, dtype=torch.int32, device=query_states.device
-            )
+        # This is actually dropping out entire tokens to attend to, which might
+        # seem a bit unusual, but is taken from the original Transformer paper.
+        attention_probs = self.dropout(attention_probs)
 
-            context_layer = flash_attn_func(
-                query_states,
-                key_states,
-                value_states,
-                cu_seqlens,
-                cu_seqlens,
-                seq_len,
-                seq_len,
-                self.dropout if self.training else 0.0,
-                softmax_scale=self.scale,
-                causal=False,
-                return_attn_probs=False,
-            )
-            # [b*sq, np, hn] => [b, sq, np, hn]
-            context_layer = context_layer.view(bsz, seq_len, context_layer.size(1), context_layer.size(2))
-        else:
-            # Take the dot product between "query" and "key" to get the raw attention scores.
-            attention_scores = torch.matmul(query_states, key_states.transpose(-1, -2))
+        # Mask heads if we want to
+        if head_mask is not None:
+            attention_probs = attention_probs * head_mask
 
-            attention_scores = attention_scores * self.scale
-
-            # Normalize the attention scores to probabilities.
-            attention_probs = torch.softmax(attention_scores, dim=-1)
-
-            # This is actually dropping out entire tokens to attend to, which might
-            # seem a bit unusual, but is taken from the original Transformer paper.
-            attention_probs = self.dropout(attention_probs)
-
-            # Mask heads if we want to
-            if head_mask is not None:
-                attention_probs = attention_probs * head_mask
-
-            context_layer = torch.matmul(attention_probs, value_states).permute(0, 2, 1, 3)
+        context_layer = torch.matmul(attention_probs, value_states).permute(0, 2, 1, 3)
 
         new_context_layer_shape = context_layer.size()[:-2] + (self.hidden_size,)
         context_layer = context_layer.reshape(new_context_layer_shape)
