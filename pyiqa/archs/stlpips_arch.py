@@ -458,6 +458,8 @@ class vggnet(nn.Module):
         self.N_slices = 5
 
         if variant == 'vanilla':
+            from torchvision import models as tv
+
             vgg_features = tv.vgg16(pretrained=False).features
             for x in range(4):
                 self.slice1.add_module(str(x), vgg_features[x])
