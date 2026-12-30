@@ -1,3 +1,5 @@
+"""Run evaluation on configured datasets using a trained model."""
+
 import logging
 import torch
 from os import path as osp
@@ -9,6 +11,11 @@ from pyiqa.utils.options import dict2str, parse_options
 
 
 def test_pipeline(root_path):
+    """Run the test pipeline on all configured datasets.
+
+    Args:
+        root_path (str): Project root path used to resolve options and paths.
+    """
     # parse options, set distributed setting, set ramdom seed
     opt, _ = parse_options(root_path, is_train=False)
 

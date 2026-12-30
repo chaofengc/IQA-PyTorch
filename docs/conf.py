@@ -11,6 +11,8 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
 
+"""Sphinx documentation builder configuration."""
+
 import os
 import re
 import sys
@@ -112,12 +114,31 @@ def format_docstring(app, what, name, obj, options, lines):
 
 
 def skip_attributes(app, what, name, obj, skip, options):
+    """Skip attribute members while documenting API objects in Sphinx.
+
+    Args:
+        app: Sphinx application instance.
+        what: Type of the documented object.
+        name: Fully qualified name of the object.
+        obj: Object being documented.
+        skip: Current skip decision.
+        options: AutoAPI options for the object.
+
+    Returns:
+        bool or None: ``True`` to skip attributes, otherwise ``None`` to use
+        the default behavior.
+    """
     if what == 'attribute':
         return True  # Skip all attributes
     return None  # Use default behavior for other members
 
 
 def setup(sphinx):
+    """Register custom Sphinx docstring event handlers.
+
+    Args:
+        sphinx: Sphinx application instance used to connect event handlers.
+    """
     sphinx.connect('autoapi-skip-member', skip_attributes)
     # Run before Napoleon converts sections into reStructuredText fields.
     sphinx.connect('autodoc-process-docstring', format_docstring, priority=400)

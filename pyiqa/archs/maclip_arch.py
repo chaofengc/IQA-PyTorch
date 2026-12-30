@@ -1,4 +1,4 @@
-r"""Beyond Cosine Similarity: Magnitude-Aware CLIP for No-Reference Image Quality Assessment
+r"""Beyond Cosine Similarity: Magnitude-Aware CLIP for No-Reference Image Quality Assessment.
 
 @article{liao2025beyond,
   title={Beyond Cosine Similarity Magnitude-Aware CLIP for No-Reference Image Quality Assessment},
@@ -33,6 +33,7 @@ class CustomCLIP(nn.Module):
         backbone (str): CLIP backbone identifier.
         device (str): Device string used when initializing the model.
     """
+
     def __init__(self, backbone: str, device="cpu"):
         """Initialize the custom clip and configure its layers, parameters, and optional pretrained state.
 

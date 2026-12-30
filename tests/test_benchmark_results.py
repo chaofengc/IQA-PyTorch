@@ -12,6 +12,7 @@ import benchmark_results
 
 @pytest.mark.parametrize('batch_size', [1, 2, 5])
 def test_nan_score_only_excludes_its_own_label(batch_size, monkeypatch, tmp_path):
+    """Test that a NaN score is excluded from the mean without dropping its label."""
     scores = torch.tensor([1.0, torch.nan, 3.0, 2.0, 4.0])
     labels = torch.tensor([1.0, 99.0, 2.0, 3.0, 4.0]).view(-1, 1)
     batches = [

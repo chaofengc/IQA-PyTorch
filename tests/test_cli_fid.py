@@ -12,6 +12,7 @@ from pyiqa import pyiqa_cmd
 
 @pytest.fixture
 def folders(tmp_path):
+    """Create target and reference image folders with matching file names."""
     target, ref = tmp_path / 'target', tmp_path / 'ref'
     target.mkdir()
     ref.mkdir()
@@ -23,6 +24,7 @@ def folders(tmp_path):
 
 @pytest.mark.parametrize('name', ['fid', 'sfid', 'fid_dinov2'])
 def test_fid_runs_once_per_folder_pair(name, folders, monkeypatch, capsys):
+    """Test that each FID variant scores a folder pair once."""
     target, ref = folders
     metric = Mock(metric_mode='NR', return_value=2.5)
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', Mock(return_value=metric))
@@ -37,6 +39,7 @@ def test_fid_runs_once_per_folder_pair(name, folders, monkeypatch, capsys):
 
 @pytest.mark.parametrize('extra_metric', [None, 'niqe', 'psnr'])
 def test_fid_with_different_folder_sizes(extra_metric, folders, monkeypatch):
+    """Test that FID works with differing folder sizes and mixed metrics."""
     target, ref = folders
     (ref / 'extra.png').touch()
     metrics = {'fid': Mock(return_value=2.5)}
@@ -64,6 +67,7 @@ def test_fid_with_different_folder_sizes(extra_metric, folders, monkeypatch):
 
 @pytest.mark.parametrize('demo', [False, True])
 def test_mismatched_relative_paths(folders, monkeypatch, capsys, demo):
+    """Test that mismatched relative paths are reported before metric loading."""
     import inference_iqa
 
     target, ref = folders
@@ -83,6 +87,7 @@ def test_mismatched_relative_paths(folders, monkeypatch, capsys, demo):
 
 
 def test_nested_pairs_with_repeated_names(folders, monkeypatch):
+    """Test that nested images with repeated names are paired positionally."""
     target, ref = folders
     for folder in folders:
         (folder / 'nested').mkdir()
@@ -103,6 +108,7 @@ def test_nested_pairs_with_repeated_names(folders, monkeypatch):
 
 @pytest.mark.parametrize('flag', ['--devcie', '--dev'])
 def test_invalid_flag_before_loading(flag, monkeypatch, capsys):
+    """Test that misspelled device flags fail before constructing metrics."""
     factory = Mock()
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', factory)
     monkeypatch.setattr(sys, 'argv', ['pyiqa', 'niqe', '-t', 'x', flag, 'cpu'])
@@ -121,6 +127,7 @@ def test_invalid_flag_before_loading(flag, monkeypatch, capsys):
     ],
 )
 def test_invalid_inputs_before_loading(args, message, tmp_path, monkeypatch, capsys):
+    """Test that invalid CLI inputs fail before constructing metrics."""
     monkeypatch.chdir(tmp_path)
     factory = Mock()
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', factory)

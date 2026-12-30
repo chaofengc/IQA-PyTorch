@@ -1,4 +1,4 @@
-r"""IQA metric introduced by
+r"""Image Quality Transformer (IQT) metric.
 
 @inproceedings{cheon2021iqt,
   title={Perceptual image quality assessment with transformers},
@@ -27,9 +27,8 @@ from pyiqa.archs.arch_util import load_pretrained_network, uniform_crop
 
 
 class IQARegression(nn.Module):
-    """Regression head that projects IQT encoder/decoder features into quality predictions.
+    """Regression head mapping IQT features to quality scores."""
 
-    """
     def __init__(self, config):
         """Initialize the iqaregression and configure its layers, parameters, and optional pretrained state.
 
@@ -96,9 +95,8 @@ class IQARegression(nn.Module):
 
 
 class Transformer(nn.Module):
-    """Transformer encoder-decoder used to compare distorted and reference image features.
+    """Transformer encoder-decoder for IQT feature comparison."""
 
-    """
     def __init__(self, config):
         """Initialize the transformer and configure its layers, parameters, and optional pretrained state.
 
@@ -138,9 +136,8 @@ class Transformer(nn.Module):
 
 
 class Encoder(nn.Module):
-    """Transformer encoder stack for IQT feature tokens.
+    """Transformer encoder stack for IQT feature tokens."""
 
-    """
     def __init__(self, config):
         """Initialize the encoder and configure its layers, parameters, and optional pretrained state.
 
@@ -212,9 +209,8 @@ class Encoder(nn.Module):
 
 
 class EncoderLayer(nn.Module):
-    """Single IQT encoder layer with self-attention and position-wise feed-forward sublayers.
+    """Single IQT encoder layer with attention and feed-forward sublayers."""
 
-    """
     def __init__(self, config):
         """Initialize the encoder layer and configure its layers, parameters, and optional pretrained state.
 
@@ -320,9 +316,8 @@ def get_attn_pad_mask(seq_q, seq_k, i_pad):
 
 
 class MultiHeadAttention(nn.Module):
-    """Multi-head attention projection and aggregation layer used by IQT.
+    """Multi-head attention projection and aggregation layer used by IQT."""
 
-    """
     def __init__(self, config):
         """Initialize the multi head attention and configure its layers, parameters, and optional pretrained state.
 
@@ -403,9 +398,8 @@ class MultiHeadAttention(nn.Module):
 
 
 class ScaledDotProductAttention(nn.Module):
-    """Scaled dot-product attention with the supplied attention mask.
+    """Scaled dot-product attention with the supplied attention mask."""
 
-    """
     def __init__(self, config):
         """Initialize the scaled dot product attention and configure its layers, parameters, and optional pretrained state.
 
@@ -447,9 +441,8 @@ class ScaledDotProductAttention(nn.Module):
 
 
 class PoswiseFeedForwardNet(nn.Module):
-    """Position-wise feed-forward network used in an IQT transformer layer.
+    """Position-wise feed-forward network used in an IQT transformer layer."""
 
-    """
     def __init__(self, config):
         """Initialize the poswise feed forward net and configure its layers, parameters, and optional pretrained state.
 
@@ -492,9 +485,8 @@ class PoswiseFeedForwardNet(nn.Module):
 
 
 class Decoder(nn.Module):
-    """Transformer decoder stack that attends to IQT encoder features.
+    """Transformer decoder stack that attends to IQT encoder features."""
 
-    """
     def __init__(self, config):
         """Initialize the decoder and configure its layers, parameters, and optional pretrained state.
 
@@ -562,9 +554,8 @@ class Decoder(nn.Module):
 
 
 class DecoderLayer(nn.Module):
-    """Single IQT decoder layer with self-attention, cross-attention, and feed-forward sublayers.
+    """Single IQT decoder layer with self/cross-attention and feed-forward."""
 
-    """
     def __init__(self, config):
         """Initialize the decoder layer and configure its layers, parameters, and optional pretrained state.
 
@@ -639,13 +630,10 @@ def get_attn_decoder_mask(seq):
 
 
 class SaveOutput:
-    """Forward-hook callback that stores intermediate module activations for IQT.
+    """Forward-hook callback that stores intermediate module activations."""
 
-    """
     def __init__(self):
-        """Initialize the save output and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize an empty dictionary of saved outputs."""
         self.outputs = {}
 
     def __call__(self, module, module_in, module_out):
@@ -671,9 +659,8 @@ class SaveOutput:
 
 
 class DeformFusion(nn.Module):
-    """Deformable-convolution fusion module for CNN and vision-transformer image features.
+    """Deformable-convolution fusion module for CNN and vision-transformer features."""
 
-    """
     def __init__(
         self,
         patch_size=8,
@@ -735,9 +722,8 @@ class DeformFusion(nn.Module):
 
 
 class Pixel_Prediction(nn.Module):
-    """Feature-fusion head that predicts a spatial quality map from an image pair.
+    """Feature-fusion head that predicts a spatial quality map."""
 
-    """
     def __init__(self, inchannels=768 * 5 + 256 * 3, outchannels=256, d_hidn=1024):
         """Initialize the pixel prediction and configure its layers, parameters, and optional pretrained state.
 
@@ -800,8 +786,7 @@ class Pixel_Prediction(nn.Module):
 
 @ARCH_REGISTRY.register()
 class IQT(nn.Module):
-    """
-    Image Quality Transformer (IQT) model for image quality assessment.
+    """Image Quality Transformer (IQT) model for image quality assessment.
 
     Args:
         - num_crop (int): Number of crops to take from the input image.
@@ -851,9 +836,7 @@ class IQT(nn.Module):
 
         # Define the configuration object for the IQT model
         class Config:
-            """
-            Configuration object for the IQT model.
-            """
+            """Configuration object for the IQT model."""
 
             def __init__(self, dataset=config_dataset) -> None:
                 """Initialize the config and configure its layers, parameters, and optional pretrained state.
@@ -938,9 +921,7 @@ class IQT(nn.Module):
         self.crop_size = config.crop_size
 
     def init_saveoutput(self):
-        """
-        Initialize the SaveOutput object and register hook handles for the backbone model.
-        """
+        """Initialize the output saver and register backbone hooks."""
         self.save_output = SaveOutput()
         hook_handles = []
         for layer in self.backbone.modules():
@@ -951,8 +932,7 @@ class IQT(nn.Module):
                 handle = layer.register_forward_hook(self.save_output)
 
     def fix_network(self, model):
-        """
-        Fix the network by setting all parameters to not require gradients.
+        """Fix the network by setting all parameters to not require gradients.
 
         Args:
             model (nn.Module): The model to fix.
@@ -961,8 +941,7 @@ class IQT(nn.Module):
             p.requires_grad = False
 
     def preprocess(self, x):
-        """
-        Preprocess the input tensor by normalizing it.
+        """Preprocess the input tensor by normalizing it.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -975,8 +954,7 @@ class IQT(nn.Module):
 
     @torch.no_grad()
     def get_backbone_feature(self, x):
-        """
-        Get the backbone features for the input tensor.
+        """Get the backbone features for the input tensor.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -1000,8 +978,7 @@ class IQT(nn.Module):
         return feat
 
     def regress_score(self, dis, ref):
-        """
-        Regress the score for the input image.
+        """Regress the score for the input image.
 
         Args:
             dis (torch.Tensor): The distorted image.

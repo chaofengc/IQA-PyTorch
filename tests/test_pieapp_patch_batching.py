@@ -1,3 +1,5 @@
+"""Tests for PieAPP patch batching and streaming."""
+
 import pytest
 import torch
 
@@ -7,12 +9,14 @@ from pyiqa.archs.pieapp_arch import PieAPP
 
 @pytest.fixture(scope='module')
 def shared_model():
+    """Create a shared PieAPP model for the test module."""
     torch.manual_seed(7)
     return PieAPP(pretrained=False).eval()
 
 
 @pytest.fixture
 def model(shared_model):
+    """Yield a shared PieAPP model with a fixed patch batch size."""
     shared_model.patch_batch_size = 64
     yield shared_model
     shared_model.patch_batch_size = 64
@@ -20,6 +24,7 @@ def model(shared_model):
 
 @pytest.mark.parametrize('patch_batch_size', [0, -1, 1.5, True, '64'])
 def test_patch_batch_size_must_be_positive_integer_or_none(patch_batch_size):
+    """Test that patch_batch_size rejects invalid non-positive or non-int values."""
     with pytest.raises(
         ValueError, match='patch_batch_size must be a positive integer or None'
     ):
@@ -27,10 +32,12 @@ def test_patch_batch_size_must_be_positive_integer_or_none(patch_batch_size):
 
 
 def test_default_patch_batch_size_is_64(model):
+    """Test that the default patch batch size is 64."""
     assert model.patch_batch_size == 64
 
 
 def test_patch_grid_is_a_view(model):
+    """Test that the patch grid is a zero-copy view of the input image."""
     image = torch.rand(2, 3, 91, 118)
 
     patch_grid = model._extract_patch_grid(image)
@@ -49,6 +56,7 @@ def test_patch_grid_is_a_view(model):
 def test_streamed_patches_match_full_unfold(
     model, batch_size, height, width, patch_batch_size
 ):
+    """Test that streamed patch batches match a full unfold."""
     image = torch.rand(batch_size, 3, height, width)
     expected = extract_2d_patches(
         image, model.patch_size, model.stride, padding='none'
@@ -70,6 +78,7 @@ def test_streamed_patches_match_full_unfold(
 
 
 def test_streamed_patch_batching_preserves_scores_across_image_batches(model):
+    """Test that streamed patch batching preserves scores across batches."""
     distorted = torch.rand(2, 3, 91, 118)
     reference = torch.rand(2, 3, 91, 118)
 
@@ -83,6 +92,7 @@ def test_streamed_patch_batching_preserves_scores_across_image_batches(model):
 
 
 def test_patch_batching_does_not_change_training_mode(model, monkeypatch):
+    """Test that patch batching leaves training-mode behavior unchanged."""
     distorted = torch.rand(3, 3, 64, 64)
     reference = torch.rand(3, 3, 64, 64)
     model.train()
@@ -110,6 +120,7 @@ def test_patch_batching_does_not_change_training_mode(model, monkeypatch):
 
 
 def test_streamed_patch_batching_preserves_input_gradients(model):
+    """Test that streamed patch batching preserves input gradients."""
     parameter_gradient_settings = [
         parameter.requires_grad for parameter in model.parameters()
     ]

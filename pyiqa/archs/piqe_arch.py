@@ -25,18 +25,18 @@ def piqe(
     block_impaired_threshold: float = 0.1,
     window_size: int = 6,
 ) -> torch.Tensor:
-    """
-    Calculates the Perceptual Image Quality Estimator (PIQE) score for an input image.
-    Args:
-        - img (torch.Tensor): The input image tensor.
-        - block_size (int, optional): The size of the blocks used for processing. Defaults to 16.
-        - activity_threshold (float, optional): The threshold for considering a block as active. Defaults to 0.1.
-        - block_impaired_threshold (float, optional): The threshold for considering a block as impaired. Defaults to 0.1.
-        - window_size (int, optional): The size of the window used for block analysis. Defaults to 6.
-    Returns:
-        - torch.Tensor: The PIQE score for the input image.
-    """
+    """Compute the Perceptual Image Quality Estimator (PIQE) score for an input image.
 
+    Args:
+        img (torch.Tensor): The input image tensor.
+        block_size (int, optional): The size of the blocks used for processing. Defaults to 16.
+        activity_threshold (float, optional): The threshold for considering a block as active. Defaults to 0.1.
+        block_impaired_threshold (float, optional): The threshold for considering a block as impaired. Defaults to 0.1.
+        window_size (int, optional): The size of the window used for block analysis. Defaults to 6.
+
+    Returns:
+        torch.Tensor: The PIQE score for the input image.
+    """
     # RGB to Gray Conversion
     if img.shape[1] == 3:
         img = to_y_channel(img, out_data_range=1, color_space='yiq')
@@ -115,7 +115,7 @@ def piqe(
 
 
 def noise_criterion(block, block_size, block_var):
-    """Function to analyze block for Gaussian noise distortions."""
+    """Analyze a block for Gaussian noise distortions."""
     # Compute block standard deviation
     block_sigma = torch.sqrt(block_var)
     # Compute ratio of center and surround standard deviation
@@ -128,7 +128,7 @@ def noise_criterion(block, block_size, block_var):
 
 
 def cal_center_sur_dev(block, block_size):
-    """Function to compute center surround Deviation of a block."""
+    """Compute the center-surround deviation of a block."""
     # block center
     center1 = (block_size + 1) // 2
     center2 = center1 + 1
@@ -149,8 +149,7 @@ def cal_center_sur_dev(block, block_size):
 
 
 def notice_dist_criterion(blocks, window_size, block_impaired_threshold, N):
-    """
-    Analyze blocks for noticeable artifacts and Gaussian noise distortions.
+    """Analyze blocks for noticeable artifacts and Gaussian noise distortions.
 
     Args:
         blocks (torch.Tensor): Tensor of shape (b, num_blocks, block_size, block_size).
@@ -161,7 +160,6 @@ def notice_dist_criterion(blocks, window_size, block_impaired_threshold, N):
     Returns:
         torch.Tensor: Tensor indicating impaired blocks.
     """
-
     top_edge = blocks[:, :, 0, :]
     seg_top_edge = top_edge.unfold(-1, window_size, 1)
 
@@ -191,8 +189,7 @@ def notice_dist_criterion(blocks, window_size, block_impaired_threshold, N):
 
 @ARCH_REGISTRY.register()
 class PIQE(torch.nn.Module):
-    """
-    PIQE module.
+    """PIQE module.
 
     Args:
         x (torch.Tensor): Input tensor of shape (B, C, H, W).

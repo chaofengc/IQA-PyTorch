@@ -1,4 +1,4 @@
-r"""Quality-Aware Image-Text Alignment for Real-World Image Quality Assessment
+r"""Quality-Aware Image-Text Alignment for Real-World Image Quality Assessment.
 
 @article{agnolucci2024qualityaware,
       title={Quality-Aware Image-Text Alignment for Real-World Image Quality Assessment},
@@ -35,15 +35,15 @@ default_model_urls = {
 
 
 class PromptLearner(nn.Module):
-    """
-    PromptLearner class for learning prompts for QualiCLIP+. See https://github.com/IceClear/CLIP-IQA for reference.
+    """Learn soft prompts for QualiCLIP+.
+
+    See https://github.com/IceClear/CLIP-IQA for reference.
     """
 
     def __init__(
         self, clip_model, prompt_pairs, n_ctx=16, ctx_init='', prompt_specific_ctx=False
     ) -> None:
-        """
-        Initialize the PromptLearner.
+        """Initialize the PromptLearner.
 
         Args:
             clip_model (nn.Module): The CLIP model.
@@ -100,8 +100,7 @@ class PromptLearner(nn.Module):
         )  # CLS, EOS
 
     def get_prompts_with_middle_class(self):
-        """
-        Get prompts with the original text embedding inserted in the middle.
+        """Get prompts with the original text embedding inserted in the middle.
 
         Returns:
             torch.Tensor: The generated prompts.
@@ -134,8 +133,7 @@ class PromptLearner(nn.Module):
         return prompts
 
     def forward(self, clip_model):
-        """
-        Forward pass for the PromptLearner.
+        """Forward pass for the PromptLearner.
 
         Args:
             clip_model (nn.Module): The CLIP model.
@@ -162,9 +160,10 @@ class PromptLearner(nn.Module):
 
 @ARCH_REGISTRY.register()
 class QualiCLIP(nn.Module):
-    """
-    QualiCLIP model implementation following the original paper. QualiCLIP+ represents the version that employs prompt
-    learning, similar to CLIP-IQA+ (https://arxiv.org/abs/2207.12396).
+    """QualiCLIP model implementation following the original paper.
+
+    QualiCLIP+ represents the version that employs prompt learning, similar to
+    CLIP-IQA+ (https://arxiv.org/abs/2207.12396).
     """
 
     def __init__(

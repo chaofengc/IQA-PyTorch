@@ -11,6 +11,17 @@ CASES = [(256, 256, 3), (320, 448, 7), (481, 321, 12), (640, 384, 5)]
 
 
 def render(width, height, seed, noise):
+    """Render a deterministic synthetic calibration image with optional noise.
+
+    Args:
+        width (int): Image width in pixels.
+        height (int): Image height in pixels.
+        seed (int): Random seed for reproducible signal and noise.
+        noise (float): Standard deviation of additive noise in 8-bit levels.
+
+    Returns:
+        PIL.Image.Image: The rendered image.
+    """
     rng = np.random.default_rng(seed)
     y, x = np.mgrid[:height, :width] / min(width, height)
     # A broadband texture, a frequency sweep and concentric rings exercise

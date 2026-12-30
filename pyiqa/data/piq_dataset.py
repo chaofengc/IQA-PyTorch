@@ -1,3 +1,5 @@
+"""PIQ2023 dataset."""
+
 import torch
 import os
 import csv
@@ -13,6 +15,11 @@ class PIQDataset(GeneralNRDataset):
     """General No Reference dataset with meta info file."""
 
     def init_path_mos(self, opt):
+        """Initialize image paths and MOS values for the selected attribute.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         logger = get_root_logger()
         target_img_folder = opt['dataroot_target']
         attr = opt.get('attribute', 'Overall')
@@ -36,9 +43,12 @@ class PIQDataset(GeneralNRDataset):
                 self.paths_mos.append(item)
 
     def get_split(self, opt):
-        """Get split for PIQ2023 dataset:
-        1: device split
-        2: scene split
+        """Split the dataset according to the configured split index.
+
+        Split index 1 uses the device split and 2 uses the scene split.
+
+        Args:
+            opt (dict): Dataset configuration.
         """
         logger = get_root_logger()
         split_index = opt.get('split_index', None)
@@ -64,6 +74,15 @@ class PIQDataset(GeneralNRDataset):
             self.paths_mos = new_paths_mos
 
     def __getitem__(self, index):
+        """Return the image tensor, MOS label, path, and scene index.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with image tensor, MOS label tensor, image path, and
+            scene index.
+        """
         img_path = self.paths_mos[index][0]
         mos_label = float(self.paths_mos[index][1])
         img_pil = Image.open(img_path).convert('RGB')

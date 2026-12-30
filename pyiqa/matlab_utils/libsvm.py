@@ -45,6 +45,12 @@ class DistortionSVM(nn.Module):
     """Five distortion probabilities weight five distortion-specific regressors."""
 
     def __init__(self, classifier, regressors):
+        """Initialize the distortion-aware SVM from LIBSVM model parameters.
+
+        Args:
+            classifier (dict): Loaded LIBSVM classifier parameters.
+            regressors (list[dict]): Loaded distortion-specific regressor parameters.
+        """
         super().__init__()
         models = [classifier, *regressors]
 
@@ -80,6 +86,15 @@ class DistortionSVM(nn.Module):
         self.register_buffer('indices', torch.tensor(pairs).T.contiguous())
 
     def forward(self, features):
+        """Predict quality scores from SVM kernel features.
+
+        Args:
+            features (torch.Tensor): Features of shape B x 6 x D for
+                distortion-specific kernels, or B x 1 x D for shared scaling.
+
+        Returns:
+            torch.Tensor: Predicted quality scores of shape (B,).
+        """
         # features is B x 6 x D (classifier first), or B x 1 x D for shared scaling.
         if features.size(1) == 1:
             dist = (features - self.vectors).square().sum(-1)

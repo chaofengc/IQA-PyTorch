@@ -1,3 +1,5 @@
+"""Miscellaneous helpers for seeding, paths, and file-size formatting."""
+
 import numpy as np
 import os
 import random
@@ -21,11 +23,12 @@ def set_random_seed(seed=123):
 
 
 def get_time_str():
+    """Return the current local time as a compact timestamp string."""
     return time.strftime('%Y%m%d_%H%M%S', time.localtime())
 
 
 def mkdir_and_rename(path):
-    """mkdirs. If path exists, rename it with timestamp, create a new one, and move it to archive folder.
+    """Mkdirs. If path exists, rename it with timestamp, create a new one, and move it to archive folder.
 
     Args:
         path (str): Folder path.
@@ -73,7 +76,6 @@ def scandir(dir_path, suffix=None, recursive=False, full_path=False):
     Returns:
         A generator for all the interested files with relative paths.
     """
-
     if (suffix is not None) and not isinstance(suffix, (str, tuple)):
         raise TypeError('"suffix" must be a string or tuple of strings')
 

@@ -1,3 +1,5 @@
+"""IQA model registry and builder utilities."""
+
 import importlib
 from copy import deepcopy
 import re

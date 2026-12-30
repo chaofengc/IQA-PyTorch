@@ -1,4 +1,4 @@
-r"""Adaptive Image Quality Assessment via Teaching Large Multimodal Model to Compare
+r"""Adaptive Image Quality Assessment via Teaching Large Multimodal Model to Compare.
 
 Reference:
 @inproceedings{zhu2024adaptive,
@@ -131,7 +131,6 @@ class Compare2Score(nn.Module):
         Returns:
             torch.Tensor: Predicted quality score.
         """
-
         image_tensor = self.preprocess(x)
         score = self.model.score(image_tensor)
 

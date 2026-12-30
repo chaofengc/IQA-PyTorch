@@ -1,3 +1,5 @@
+"""Dataset download and loading API."""
+
 import os
 import os.path as osp
 from pathlib import Path
@@ -35,8 +37,7 @@ dataset_download_name = {
 
 
 def extract_archive(archive_path: str, extract_path: Optional[str] = None) -> bool:
-    """
-    Extract .zip, .tar, or .tgz files with a progress bar.
+    """Extract .zip, .tar, or .tgz files with a progress bar.
 
     Args:
         archive_path (str): Path to the archive file
@@ -106,8 +107,7 @@ def load_dataset(
     dataset_opts: Optional[Dict[str, Any]] = None,
     **kwargs: Any,
 ) -> Any:
-    """
-    Load a dataset from specified location, downloading if necessary.
+    """Load a dataset from specified location, downloading if necessary.
 
     Args:
         name (str): Name of the dataset to load

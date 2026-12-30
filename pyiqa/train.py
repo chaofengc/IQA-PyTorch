@@ -1,3 +1,5 @@
+"""Training entry point for IQA models."""
+
 import datetime
 import logging
 import math
@@ -29,6 +31,14 @@ from pyiqa.utils.dist_util import master_only
 
 @master_only
 def init_tb_loggers(opt):
+    """Initialize wandb and tensorboard loggers when configured.
+
+    Args:
+        opt (dict): Training options.
+
+    Returns:
+        SummaryWriter or None: Tensorboard logger when enabled.
+    """
     # initialize wandb logger before tensorboard logger to allow proper sync
     if (
         (opt['logger'].get('wandb') is not None)
@@ -48,6 +58,16 @@ def init_tb_loggers(opt):
 
 
 def create_train_val_dataloader(opt, logger):
+    """Create training and validation dataloaders from options.
+
+    Args:
+        opt (dict): Training options.
+        logger (logging.Logger): Logger for training statistics.
+
+    Returns:
+        tuple: Train loader, train sampler, validation loaders, total epochs,
+        and total iterations.
+    """
     # create train and val dataloaders
     train_loader, val_loaders = None, []
     for phase, dataset_opt in opt['datasets'].items():
@@ -115,6 +135,14 @@ def create_train_val_dataloader(opt, logger):
 
 
 def load_resume_state(opt):
+    """Load a training state for resumed training, if configured.
+
+    Args:
+        opt (dict): Training options.
+
+    Returns:
+        dict or None: Loaded training state, or ``None`` when not resuming.
+    """
     resume_state_path = None
     if opt['auto_resume']:
         state_path = osp.join('experiments', opt['name'], 'training_states')
@@ -142,6 +170,17 @@ def load_resume_state(opt):
 
 
 def train_pipeline(root_path, opt=None, args=None):
+    """Run the full training pipeline.
+
+    Args:
+        root_path (str): Project root path.
+        opt (dict, optional): Pre-parsed options; parsed from the command line
+            when both ``opt`` and ``args`` are ``None``.
+        args (argparse.Namespace, optional): Pre-parsed command-line arguments.
+
+    Returns:
+        dict or None: Best metric results on rank zero; ``None`` otherwise.
+    """
     # parse options, set distributed setting, set random seed
     if opt is None and args is None:
         opt, args = parse_options(root_path, is_train=True)

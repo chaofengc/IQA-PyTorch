@@ -1,11 +1,14 @@
+"""Generate KonIQ-10k metadata and split files from official CSV labels."""
+
 import pickle
 import csv
 
 
 def get_meta_info():
-    """
-    Train/Val/Test split file from official github:
-        https://github.com/subpic/koniq/blob/master/metadata/koniq10k_distributions_sets.csv
+    """Create KonIQ-10k metadata CSV and official split pickle.
+
+    Split file from official GitHub:
+    https://github.com/subpic/koniq/blob/master/metadata/koniq10k_distributions_sets.csv
     """
     info_file = './datasets/koniq10k/koniq10k_distributions_sets.csv'
 

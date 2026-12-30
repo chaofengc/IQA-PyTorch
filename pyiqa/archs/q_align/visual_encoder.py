@@ -38,7 +38,8 @@ def get_abs_pos(abs_pos, tgt_size):
         tgt_size: Target token count; its integer square root defines the output square-grid side.
 
     Returns:
-        Embeddings shaped (target_grid_tokens, channels), or the original tensor when sizes match."""
+        Embeddings shaped (target_grid_tokens, channels), or the original tensor when sizes match.
+    """
     src_size = int(math.sqrt(abs_pos.size(0)))
     tgt_size = int(math.sqrt(tgt_size))
     dtype = abs_pos.dtype
@@ -55,10 +56,16 @@ def get_abs_pos(abs_pos, tgt_size):
 
 # https://github.com/facebookresearch/mae/blob/efb2a8062c206524e35e47d04501ed4f544c0ae8/util/pos_embed.py#L20
 def get_2d_sincos_pos_embed(embed_dim, grid_size, cls_token=False):
-    """
-    grid_size: int of the grid height and width
-    return:
-    pos_embed: [grid_size*grid_size, embed_dim] or [1+grid_size*grid_size, embed_dim] (w/ or w/o cls_token)
+    """Compute 2D sine/cosine positional embeddings for a square grid.
+
+    Args:
+        embed_dim: Embedding width; sine/cosine helpers require an even width.
+        grid_size: Height and width of the square token grid.
+        cls_token: Whether to prepend a zero embedding for the class token.
+
+    Returns:
+        NumPy array shaped ``(grid_size * grid_size, embed_dim)``, or
+        ``(1 + grid_size * grid_size, embed_dim)`` when ``cls_token`` is true.
     """
     grid_h = np.arange(grid_size, dtype=np.float32)
     grid_w = np.arange(grid_size, dtype=np.float32)
@@ -80,7 +87,8 @@ def get_2d_sincos_pos_embed_from_grid(embed_dim, grid):
         grid: Two-axis coordinate grid with height and width positions.
 
     Returns:
-        A NumPy array shaped (grid_points, embed_dim)."""
+        A NumPy array shaped (grid_points, embed_dim).
+    """
     assert embed_dim % 2 == 0
 
     # use half of dimensions to encode grid_h
@@ -92,10 +100,14 @@ def get_2d_sincos_pos_embed_from_grid(embed_dim, grid):
 
 
 def get_1d_sincos_pos_embed_from_grid(embed_dim, pos):
-    """
-    embed_dim: output dimension for each position
-    pos: a list of positions to be encoded: size (M,)
-    out: (M, D)
+    """Compute 1D sine/cosine positional embeddings for a list of positions.
+
+    Args:
+        embed_dim: Output dimension for each position; must be even.
+        pos: Positions to encode, shaped ``(M,)``.
+
+    Returns:
+        NumPy array shaped ``(M, embed_dim)``.
     """
     assert embed_dim % 2 == 0
     omega = np.arange(embed_dim // 2, dtype=np.float32)
@@ -115,6 +127,7 @@ def get_1d_sincos_pos_embed_from_grid(embed_dim, pos):
 
 class MplugOwlVisionEmbeddings(nn.Module):
     """Creates class-token and patch embeddings with learned positional encodings."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisionEmbeddings from its configuration and constructor arguments.
 
@@ -122,7 +135,8 @@ class MplugOwlVisionEmbeddings(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.hidden_size = config.hidden_size
@@ -152,7 +166,8 @@ class MplugOwlVisionEmbeddings(nn.Module):
             pixel_values: Image pixels shaped (batch, channels, height, width).
 
         Returns:
-            A tensor shaped (batch, patches + 1, hidden_size), including the class token."""
+            A tensor shaped (batch, patches + 1, hidden_size), including the class token.
+        """
         batch_size = pixel_values.size(0)
         image_embeds = self.patch_embed(pixel_values)
         image_embeds = image_embeds.flatten(2).transpose(1, 2)
@@ -166,7 +181,7 @@ class MplugOwlVisionEmbeddings(nn.Module):
 
 
 class MplugOwlVisionAttention(nn.Module):
-    """Multi-headed attention from 'Attention Is All You Need' paper"""
+    """Multi-headed attention from 'Attention Is All You Need' paper."""
 
     def __init__(self, config):
         """Initialize MplugOwlVisionAttention from its configuration and constructor arguments.
@@ -175,7 +190,8 @@ class MplugOwlVisionAttention(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.hidden_size = config.hidden_size
@@ -201,7 +217,8 @@ class MplugOwlVisionAttention(nn.Module):
             bsz: Batch size represented by tensor.
 
         Returns:
-            Projected states shaped (batch, heads, sequence, head_dim)."""
+            Projected states shaped (batch, heads, sequence, head_dim).
+        """
         return tensor.view(bsz, seq_len, self.num_heads, self.head_dim).transpose(1, 2).contiguous()
 
     def forward(
@@ -210,8 +227,17 @@ class MplugOwlVisionAttention(nn.Module):
         head_mask: Optional[torch.Tensor] = None,
         output_attentions: Optional[bool] = False,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Optional[Tuple[torch.Tensor]]]:
-        """Input shape: Batch x Time x Channel"""
+        """Compute multi-head self-attention over the input hidden states.
 
+        Args:
+            hidden_states: Input hidden states shaped ``(batch, sequence, hidden_size)``.
+            head_mask: Optional mask applied to the attention probabilities.
+            output_attentions: Whether to also return the attention probabilities.
+
+        Returns:
+            tuple[torch.Tensor, Optional[torch.Tensor]]: Attention output and the
+            attention probabilities, or None when ``output_attentions`` is false.
+        """
         bsz, seq_len, embed_dim = hidden_states.size()
 
         mixed_qkv = self.query_key_value(hidden_states)
@@ -254,6 +280,7 @@ class MplugOwlVisionAttention(nn.Module):
 
 class QuickGELU(nn.Module):
     """Module implementing the QuickGELU activation used by the vision MLP."""
+
     def forward(self, x: torch.Tensor):
         """Run the QuickGELU computation for the supplied inputs.
 
@@ -261,12 +288,14 @@ class QuickGELU(nn.Module):
             x: Input tensor to transform, activate, or encode.
 
         Returns:
-            The elementwise QuickGELU activation, with the same shape as x."""
+            The elementwise QuickGELU activation, with the same shape as x.
+        """
         return x * torch.sigmoid(1.702 * x)
 
 
 class MplugOwlMLP(nn.Module):
     """Two-layer QuickGELU feed-forward block in the vision transformer."""
+
     def __init__(self, config):
         """Initialize MplugOwlMLP from its configuration and constructor arguments.
 
@@ -274,7 +303,8 @@ class MplugOwlMLP(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.activation_fn = QuickGELU()
@@ -288,7 +318,8 @@ class MplugOwlMLP(nn.Module):
             hidden_states: Input activations, generally shaped (batch, sequence, hidden_size).
 
         Returns:
-            A tensor with the same leading dimensions and hidden size as its input."""
+            A tensor with the same leading dimensions and hidden size as its input.
+        """
         hidden_states = self.fc1(hidden_states)
         hidden_states = self.activation_fn(hidden_states)
         hidden_states = self.fc2(hidden_states)
@@ -297,6 +328,7 @@ class MplugOwlMLP(nn.Module):
 
 class MplugOwlVisionEncoderLayer(nn.Module):
     """Vision-transformer block with self-attention and an MLP residual path."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisionEncoderLayer from its configuration and constructor arguments.
 
@@ -304,7 +336,8 @@ class MplugOwlVisionEncoderLayer(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.hidden_size = config.hidden_size
         self.self_attn = MplugOwlVisionAttention(config)
@@ -318,15 +351,16 @@ class MplugOwlVisionEncoderLayer(nn.Module):
         attention_mask: torch.Tensor,
         output_attentions: Optional[bool] = False,
     ) -> Tuple[torch.FloatTensor]:
-        """
+        """Run one vision transformer encoder layer over the hidden states.
+
         Args:
-            hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
-            attention_mask (`torch.FloatTensor`): attention mask of size
-                `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
-                `(config.encoder_attention_heads,)`.
-            output_attentions (`bool`, *optional*):
-                Whether or not to return the attentions tensors of all attention layers. See `attentions` under
-                returned tensors for more detail.
+        hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
+        attention_mask (`torch.FloatTensor`): attention mask of size
+            `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
+            `(config.encoder_attention_heads,)`.
+        output_attentions (`bool`, *optional*):
+            Whether or not to return the attentions tensors of all attention layers. See `attentions` under
+            returned tensors for more detail.
         """
         residual = hidden_states
 
@@ -352,9 +386,9 @@ class MplugOwlVisionEncoderLayer(nn.Module):
     
     
 class MplugOwlVisionEncoder(nn.Module):
-    """
-    Transformer encoder consisting of `config.num_hidden_layers` self attention layers. Each layer is a
-    [`MplugOwlVisionEncoderLayer`].
+    """Transformer encoder of `config.num_hidden_layers` self attention layers.
+
+    Each layer is a [`MplugOwlVisionEncoderLayer`].
 
     Args:
         config (`MplugOwlVisionConfig`):
@@ -368,7 +402,8 @@ class MplugOwlVisionEncoder(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.layers = nn.ModuleList([MplugOwlVisionEncoderLayer(config) for _ in range(config.num_hidden_layers)])
@@ -382,25 +417,26 @@ class MplugOwlVisionEncoder(nn.Module):
         output_hidden_states: Optional[bool] = None,
         return_dict: Optional[bool] = None,
     ) -> Union[Tuple, BaseModelOutput]:
-        r"""
+        r"""Run the stacked vision encoder layers on embedded inputs.
+
         Args:
-            inputs_embeds (`torch.FloatTensor` of shape `(batch_size, sequence_length, hidden_size)`):
-                Embedded representation of the inputs. Should be float, not int tokens.
-            attention_mask (`torch.Tensor` of shape `(batch_size, sequence_length)`, *optional*):
-                Mask to avoid performing attention on padding token indices. Mask values selected in `[0, 1]`:
+        inputs_embeds (`torch.FloatTensor` of shape `(batch_size, sequence_length, hidden_size)`):
+            Embedded representation of the inputs. Should be float, not int tokens.
+        attention_mask (`torch.Tensor` of shape `(batch_size, sequence_length)`, *optional*):
+            Mask to avoid performing attention on padding token indices. Mask values selected in `[0, 1]`:
 
-                - 1 for tokens that are **not masked**,
-                - 0 for tokens that are **masked**.
+            - 1 for tokens that are **not masked**,
+            - 0 for tokens that are **masked**.
 
-                [What are attention masks?](../glossary#attention-mask)
-            output_attentions (`bool`, *optional*):
-                Whether or not to return the attentions tensors of all attention layers. See `attentions` under
-                returned tensors for more detail.
-            output_hidden_states (`bool`, *optional*):
-                Whether or not to return the hidden states of all layers. See `hidden_states` under returned tensors
-                for more detail.
-            return_dict (`bool`, *optional*):
-                Whether or not to return a [`~utils.ModelOutput`] instead of a plain tuple.
+            [What are attention masks?](../glossary#attention-mask)
+        output_attentions (`bool`, *optional*):
+            Whether or not to return the attentions tensors of all attention layers. See `attentions` under
+            returned tensors for more detail.
+        output_hidden_states (`bool`, *optional*):
+            Whether or not to return the hidden states of all layers. See `hidden_states` under returned tensors
+            for more detail.
+        return_dict (`bool`, *optional*):
+            Whether or not to return a [`~utils.ModelOutput`] instead of a plain tuple.
         """
         output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
         output_hidden_states = (
@@ -424,7 +460,8 @@ class MplugOwlVisionEncoder(nn.Module):
                         module: Layer module executed by this wrapper.
 
                     Returns:
-                        A callable suitable for checkpointing the given module."""
+                        A callable suitable for checkpointing the given module.
+                    """
                     def custom_forward(*inputs):
                         """Call the wrapped layer with the captured cache and attention-output setting.
 
@@ -432,7 +469,8 @@ class MplugOwlVisionEncoder(nn.Module):
                             inputs: Positional tensors passed to the checkpointed layer.
 
                         Returns:
-                            The wrapped module’s forward result."""
+                            The wrapped module’s forward result.
+                        """
                         return module(*inputs, output_attentions)
 
                     return custom_forward
@@ -466,6 +504,7 @@ class MplugOwlVisionEncoder(nn.Module):
 
 class MplugOwlVisionModel(PreTrainedModel):
     """Vision transformer that encodes image pixels into patch-level hidden states."""
+
     main_input_name = "pixel_values"
     _no_split_modules = ["MplugOwlVisionEncoderLayer"]
 
@@ -476,7 +515,8 @@ class MplugOwlVisionModel(PreTrainedModel):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__(config)
         self.config = config
         self.hidden_size = config.hidden_size
@@ -495,9 +535,21 @@ class MplugOwlVisionModel(PreTrainedModel):
         output_hidden_states: Optional[bool] = None,
         return_dict: Optional[bool] = None,
     ) -> Union[Tuple, BaseModelOutputWithPooling]:
-        r"""
-        Returns:
+        r"""Encode pixel values into vision hidden states and a pooled output.
 
+        Args:
+            pixel_values (`torch.FloatTensor` of shape `(batch_size, num_channels, image_size, image_size)`, *optional*):
+                Pixel values of the batch; a value is required, otherwise a `ValueError` is raised.
+            output_attentions (`bool`, *optional*):
+                Whether to return the attentions tensors of all attention layers.
+            output_hidden_states (`bool`, *optional*):
+                Whether to return the hidden states of all layers.
+            return_dict (`bool`, *optional*):
+                Whether to return a [`~utils.ModelOutput`] instead of a plain tuple.
+
+        Returns:
+            `BaseModelOutputWithPooling` or tuple: Last hidden state, pooled output,
+            and optional hidden states and attentions.
         """
         output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
         output_hidden_states = (
@@ -537,12 +589,14 @@ class MplugOwlVisionModel(PreTrainedModel):
         """Return the image patch-and-class-token embedding module.
 
         Returns:
-            The image patch-and-class-token embedding module."""
+            The image patch-and-class-token embedding module.
+        """
         return self.embeddings
 
 
 class MplugOwlVisualAbstractorMLP(nn.Module):
     """Gated feed-forward block used in the visual abstractor."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisualAbstractorMLP from its configuration and constructor arguments.
 
@@ -550,7 +604,8 @@ class MplugOwlVisualAbstractorMLP(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         in_features = config.hidden_size
@@ -568,7 +623,8 @@ class MplugOwlVisualAbstractorMLP(nn.Module):
             hidden_states: Input activations, generally shaped (batch, sequence, hidden_size).
 
         Returns:
-            A tensor with the same leading dimensions and hidden size as its input."""
+            A tensor with the same leading dimensions and hidden size as its input.
+        """
         hidden_states = self.act(self.w1(hidden_states)) * self.w3(hidden_states)
         hidden_states = self.ffn_ln(hidden_states)
         hidden_states = self.w2(hidden_states)
@@ -577,6 +633,7 @@ class MplugOwlVisualAbstractorMLP(nn.Module):
 
 class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
     """Cross-attention from learnable queries to vision-encoder states."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisualAbstractorMultiHeadAttention from its configuration and constructor arguments.
 
@@ -584,7 +641,8 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         if config.hidden_size % config.num_attention_heads != 0:
@@ -629,14 +687,16 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
             attn_gradients: Gradient tensor for the saved attention probabilities.
 
         Returns:
-            None; stores the supplied attention gradient on the instance."""
+            None; stores the supplied attention gradient on the instance.
+        """
         self.attn_gradients = attn_gradients
 
     def get_attn_gradients(self):
         """Return the attention-map gradient previously stored by the module.
 
         Returns:
-            The stored attention gradient."""
+            The stored attention gradient.
+        """
         return self.attn_gradients
 
     def save_attention_map(self, attention_map):
@@ -646,14 +706,16 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
             attention_map: Attention probability tensor to retain for inspection or gradient analysis.
 
         Returns:
-            None; stores the supplied attention map on the instance."""
+            None; stores the supplied attention map on the instance.
+        """
         self.attention_map = attention_map
 
     def get_attention_map(self):
         """Return the attention probability tensor previously stored by the module.
 
         Returns:
-            The stored attention map."""
+            The stored attention map.
+        """
         return self.attention_map
 
     def transpose_for_scores(self, x):
@@ -663,7 +725,8 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
             x: Input tensor to transform, activate, or encode.
 
         Returns:
-            A tensor shaped (batch, heads, sequence, head_size)."""
+            A tensor shaped (batch, heads, sequence, head_size).
+        """
         new_x_shape = x.size()[:-1] + (self.num_attention_heads, self.attention_head_size)
         x = x.view(*new_x_shape)
         return x.permute(0, 2, 1, 3)
@@ -681,7 +744,6 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
         # If this is instantiated as a cross-attention module, the keys
         # and values come from an encoder; the attention mask needs to be
         # such that the encoder's padding tokens are not attended to.
-        
         """Run the MplugOwlVisualAbstractorMultiHeadAttention computation for the supplied inputs.
 
         Args:
@@ -694,7 +756,8 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
             output_attentions: Whether attention probabilities should be returned when supported.
 
         Returns:
-            A tuple containing query context states and optional attention probabilities."""
+            A tuple containing query context states and optional attention probabilities.
+        """
         qk_pos_embed = torch.cat([self.q_pos_embed, self.k_pos_embed], dim = 0).unsqueeze(0).to(dtype=hidden_states.dtype)
         
         key_layer = self.transpose_for_scores(self.key(encoder_hidden_states + qk_pos_embed))
@@ -745,6 +808,7 @@ class MplugOwlVisualAbstractorMultiHeadAttention(nn.Module):
 
 class MplugOwlVisualAbstractorCrossOutput(nn.Module):
     """Projection, normalization, and residual output block for abstractor attention."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisualAbstractorCrossOutput from its configuration and constructor arguments.
 
@@ -752,7 +816,8 @@ class MplugOwlVisualAbstractorCrossOutput(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         dim = config.hidden_size
         self.out_proj = nn.Linear(dim, dim, bias=True)
@@ -767,7 +832,8 @@ class MplugOwlVisualAbstractorCrossOutput(nn.Module):
             input_tensor: Residual query states added to the projected attention context.
 
         Returns:
-            Residual-updated query states with the same shape as the input query tensor."""
+            Residual-updated query states with the same shape as the input query tensor.
+        """
         input_tensor = input_tensor + self.out_proj(hidden_states)
         input_tensor = input_tensor + self.mlp(self.norm2(input_tensor))
         return input_tensor
@@ -775,6 +841,7 @@ class MplugOwlVisualAbstractorCrossOutput(nn.Module):
 
 class MplugOwlVisualAbstractorAttention(nn.Module):
     """Visual abstractor attention block with query/key normalization."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisualAbstractorAttention from its configuration and constructor arguments.
 
@@ -782,7 +849,8 @@ class MplugOwlVisualAbstractorAttention(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.attention = MplugOwlVisualAbstractorMultiHeadAttention(config)
         self.output = MplugOwlVisualAbstractorCrossOutput(config)
@@ -797,7 +865,8 @@ class MplugOwlVisualAbstractorAttention(nn.Module):
             heads: Attention-head indices to prune from this layer.
 
         Returns:
-            None; replaces projection layers and records the pruned heads."""
+            None; replaces projection layers and records the pruned heads.
+        """
         if len(heads) == 0:
             return
         heads, index = find_pruneable_heads_and_indices(
@@ -838,7 +907,8 @@ class MplugOwlVisualAbstractorAttention(nn.Module):
             output_attentions: Whether attention probabilities should be returned when supported.
 
         Returns:
-            A tuple containing updated query states and optional attention outputs."""
+            A tuple containing updated query states and optional attention outputs.
+        """
         hidden_states = self.norm1(hidden_states)
         encoder_hidden_states = self.normk(encoder_hidden_states)
         encoder_hidden_states = torch.cat([hidden_states, encoder_hidden_states], dim=1)
@@ -860,6 +930,7 @@ class MplugOwlVisualAbstractorAttention(nn.Module):
 
 class MplugOwlVisualAbstractorLayer(nn.Module):
     """One learnable-query cross-attention layer in the visual abstractor."""
+
     def __init__(self, config, layer_idx):
         """Initialize MplugOwlVisualAbstractorLayer from its configuration and constructor arguments.
 
@@ -868,7 +939,8 @@ class MplugOwlVisualAbstractorLayer(nn.Module):
             layer_idx: Zero-based index of this layer in the abstractor stack.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.chunk_size_feed_forward = config.chunk_size_feed_forward
         self.seq_len_dim = 1
@@ -898,7 +970,8 @@ class MplugOwlVisualAbstractorLayer(nn.Module):
             output_attentions: Whether attention probabilities should be returned when supported.
 
         Returns:
-            A tuple containing the updated learnable-query states."""
+            A tuple containing the updated learnable-query states.
+        """
         if encoder_hidden_states is None:
             raise ValueError("encoder_hidden_states must be given for cross-attention layers")
         cross_attention_outputs = self.crossattention(
@@ -917,6 +990,7 @@ class MplugOwlVisualAbstractorLayer(nn.Module):
 
 class MplugOwlVisualAbstractorEncoder(nn.Module):
     """Stack of visual abstractor cross-attention layers."""
+
     def __init__(self, config):
         """Initialize MplugOwlVisualAbstractorEncoder from its configuration and constructor arguments.
 
@@ -924,7 +998,8 @@ class MplugOwlVisualAbstractorEncoder(nn.Module):
             config: Configuration object supplying architecture dimensions and options.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.layers = nn.ModuleList(
@@ -958,7 +1033,8 @@ class MplugOwlVisualAbstractorEncoder(nn.Module):
             return_dict: Whether to return a Transformers ModelOutput instead of a tuple.
 
         Returns:
-            A BaseModelOutput whose last_hidden_state contains final query states."""
+            A BaseModelOutput whose last_hidden_state contains final query states.
+        """
         all_hidden_states = () if output_hidden_states else None
 
         for i in range(self.config.num_hidden_layers):
@@ -978,7 +1054,8 @@ class MplugOwlVisualAbstractorEncoder(nn.Module):
                         module: Layer module executed by this wrapper.
 
                     Returns:
-                        A callable suitable for checkpointing the given module."""
+                        A callable suitable for checkpointing the given module.
+                    """
                     def custom_forward(*inputs):
                         """Call the wrapped layer with the captured cache and attention-output setting.
 
@@ -986,7 +1063,8 @@ class MplugOwlVisualAbstractorEncoder(nn.Module):
                             inputs: Positional tensors passed to the checkpointed layer.
 
                         Returns:
-                            The wrapped module’s forward result."""
+                            The wrapped module’s forward result.
+                        """
                         return module(*inputs, past_key_value, output_attentions)
 
                     return custom_forward
@@ -1018,6 +1096,7 @@ class MplugOwlVisualAbstractorEncoder(nn.Module):
 
 class MplugOwlVisualAbstractorModel(PreTrainedModel):
     """Maps vision-encoder tokens to a fixed set of language-space visual tokens."""
+
     _no_split_modules = ["MplugOwlVisualAbstractorLayer"]
     def __init__(self, config, language_hidden_size):
         """Initialize MplugOwlVisualAbstractorModel from its configuration and constructor arguments.
@@ -1027,7 +1106,8 @@ class MplugOwlVisualAbstractorModel(PreTrainedModel):
             language_hidden_size: Output feature width matching the language model hidden dimension.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__(config)
         self.config = config
 
@@ -1057,9 +1137,11 @@ class MplugOwlVisualAbstractorModel(PreTrainedModel):
         return head_mask
 
     def _prune_heads(self, heads_to_prune):
-        """
-        Prunes heads of the model. heads_to_prune: dict of {layer_num: list of heads to prune in this layer} See base
-        class PreTrainedModel
+        """Prune the specified attention heads from the model.
+
+        Args:
+            heads_to_prune (dict): Mapping of layer number to the attention heads
+                to prune in that layer.
         """
         for layer, heads in heads_to_prune.items():
             self.encoder.layer[layer].attention.prune_heads(heads)
@@ -1070,8 +1152,7 @@ class MplugOwlVisualAbstractorModel(PreTrainedModel):
         input_shape: Tuple[int],
         device: torch.device,
     ) -> torch.Tensor:
-        """
-        Makes broadcastable attention and causal masks so that future and masked tokens are ignored.
+        """Make broadcastable attention and causal masks so that future and masked tokens are ignored.
 
         Arguments:
             attention_mask (`torch.Tensor`):
@@ -1119,7 +1200,8 @@ class MplugOwlVisualAbstractorModel(PreTrainedModel):
         output_hidden_states=None,
         return_dict=None,
     ):
-        r"""
+        r"""Compute query features by cross-attending to the encoder hidden states.
+
         encoder_hidden_states  (`torch.FloatTensor` of shape `(batch_size, sequence_length, hidden_size)`, `optional`):
             Sequence of hidden-states at the output of the last layer of the encoder. Used in the cross-attention if
             the model is configured as a decoder.

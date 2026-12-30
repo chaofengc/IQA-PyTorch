@@ -14,6 +14,7 @@ from scripts.generate_metric_reference import OUTPUT, SECTIONS, render
 
 
 def test_info_is_weight_free_and_independent(monkeypatch):
+    """Test that metric info is returned without constructing models."""
     factory = Mock(side_effect=AssertionError('Unexpected model construction'))
     monkeypatch.setattr(api_helpers, 'InferenceModel', factory)
     assert set(pyiqa.list_models()) == set(DEFAULT_CONFIGS)
@@ -32,6 +33,7 @@ def test_info_is_weight_free_and_independent(monkeypatch):
 
 
 def test_capability_filters_combine_with_legacy_arguments():
+    """Test that capability filters combine with legacy list_models args."""
     assert pyiqa.list_models(
         'FR', ['psnr*', 'entropy'], 'psnr_*', differentiable=True, supports_batch=True
     ) == ['psnr', 'psnry']
@@ -47,6 +49,7 @@ def test_capability_filters_combine_with_legacy_arguments():
 
 
 def test_unreviewed_architecture_is_not_in_boolean_filters(monkeypatch):
+    """Test that unreviewed architectures are excluded from boolean filters."""
     monkeypatch.setitem(
         DEFAULT_CONFIGS,
         'example',
@@ -61,6 +64,7 @@ def test_unreviewed_architecture_is_not_in_boolean_filters(monkeypatch):
 
 @pytest.mark.parametrize('name,side', [('psnr', 1), ('ssim', 11), ('ms_ssim', 161)])
 def test_minimum_size_batch_and_gradients(name, side):
+    """Test that minimum sizes, batching and gradients hold for basic metrics."""
     info = pyiqa.get_metric_info(name)
     assert info['min_size'] == side
     assert info['differentiable'] and info['supports_batch']
@@ -77,6 +81,7 @@ def test_minimum_size_batch_and_gradients(name, side):
 
 
 def test_cli_info_is_json_without_loading(monkeypatch, capsys):
+    """Test that CLI --info prints JSON without loading a model."""
     factory = Mock(side_effect=AssertionError('Unexpected model construction'))
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', factory)
     pyiqa_cmd.main(['--info', 'lpips'])
@@ -88,6 +93,7 @@ def test_cli_info_is_json_without_loading(monkeypatch, capsys):
 
 
 def test_invalid_queries():
+    """Test that invalid metric queries raise the expected errors."""
     with pytest.raises(KeyError, match='Unknown metric'):
         pyiqa.get_metric_info('missing')
     with pytest.raises(ValueError, match='input_type'):
@@ -97,6 +103,7 @@ def test_invalid_queries():
 
 
 def test_generated_metric_reference():
+    """Test that the generated metric reference is up to date."""
     assert set(SECTIONS) == set(INPUT_TYPES)
     reference = render()
     for name in pyiqa.list_models():

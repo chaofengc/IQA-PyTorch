@@ -1,4 +1,4 @@
-"""ST-LPIPS Model
+"""ST-LPIPS Model.
 
 github repo link: https://github.com/abhijay9/ShiftTolerant-LPIPS
 
@@ -73,6 +73,7 @@ def normalize_tensor(in_feat, eps=1e-10):
 @ARCH_REGISTRY.register()
 class STLPIPS(nn.Module):
     """ST-LPIPS model.
+
     Args:
         lpips (Boolean) : Whether to use linear layers on top of base/trunk network.
         pretrained (Boolean): Whether means linear layers are calibrated with human
@@ -159,7 +160,8 @@ class STLPIPS(nn.Module):
             self.eval()
 
     def forward(self, in0, in1, retPerLayer=False, normalize=True):
-        """Computation IQA using LPIPS.
+        """Compute IQA using LPIPS.
+
         Args:
             in1: An input tensor. Shape :math:`(N, C, H, W)`.
             in0: A reference tensor. Shape :math:`(N, C, H, W)`.
@@ -172,7 +174,6 @@ class STLPIPS(nn.Module):
             Quality score.
 
         """
-
         if (
             normalize
         ):  # turn on this flag if input is [0,1] so it can be adjusted to [-1, +1]
@@ -224,13 +225,10 @@ class STLPIPS(nn.Module):
 
 
 class ScalingLayer(nn.Module):
-    """Fixed channel-wise input scaling transform used before spatiotemporal LPIPS feature extraction.
+    """Fixed channel-wise input scaling transform before LPIPS feature extraction."""
 
-    """
     def __init__(self):
-        """Initialize the scaling layer and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize the fixed shift and scale buffers."""
         super(ScalingLayer, self).__init__()
         self.register_buffer(
             'shift', torch.Tensor([-0.030, -0.088, -0.188])[None, :, None, None]
@@ -253,7 +251,7 @@ class ScalingLayer(nn.Module):
 
 
 class NetLinLayer(nn.Module):
-    """A single linear layer which does a 1x1 conv"""
+    """A single linear layer which does a 1x1 conv."""
 
     def __init__(self, chn_in, chn_out=1, use_dropout=False):
         """Initialize the net lin layer and configure its layers, parameters, and optional pretrained state.
@@ -291,9 +289,8 @@ class NetLinLayer(nn.Module):
 
 
 class alexnet(nn.Module):
-    """AlexNet feature extractor that exposes intermediate activations for ST-LPIPS.
+    """AlexNet feature extractor that exposes intermediate activations for ST-LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, variant='shift_tolerant', filter_size=3):
         """Initialize the alexnet and configure its layers, parameters, and optional pretrained state.
 
@@ -436,9 +433,8 @@ class alexnet(nn.Module):
 
 
 class vggnet(nn.Module):
-    """VGG feature extractor that exposes intermediate activations for ST-LPIPS.
+    """VGG feature extractor that exposes intermediate activations for ST-LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, variant='shift_tolerant', filter_size=3):
         """Initialize the vggnet and configure its layers, parameters, and optional pretrained state.
 
@@ -523,9 +519,8 @@ class vggnet(nn.Module):
 
 
 class Downsample(nn.Module):
-    """Low-pass filtering and spatial downsampling module used by ST-LPIPS.
+    """Low-pass filtering and spatial downsampling module used by ST-LPIPS."""
 
-    """
     def __init__(
         self,
         pad_type='reflect',
@@ -680,9 +675,8 @@ def get_pad_layer(pad_type):
 
 
 class VGG(nn.Module):
-    """VGG feature network used to extract perceptual representations for ST-LPIPS.
+    """VGG feature network used to extract perceptual representations for ST-LPIPS."""
 
-    """
     def __init__(self, features, num_classes=1000, init_weights=True):
         """Initialize the vgg and configure its layers, parameters, and optional pretrained state.
 
@@ -724,9 +718,7 @@ class VGG(nn.Module):
         return x
 
     def _initialize_weights(self):
-        """Perform the internal initialize weights operation used by vgg.
-
-        """
+        """Perform the internal initialize weights operation used by vgg."""
         for m in self.modules():
             if isinstance(m, nn.Conv2d):
                 if (
@@ -840,10 +832,17 @@ cfg = {
 
 
 def vgg16(pretrained=False, filter_size=1, pad_more=False, fconv=False, **kwargs):
-    """VGG 16-layer model (configuration "D")
+    """Build the VGG 16-layer model (configuration "D").
 
     Args:
-        pretrained (bool): If True, returns a model pre-trained on ImageNet
+        pretrained (bool): If True, returns a model pre-trained on ImageNet.
+        filter_size (int): Size of the convolution filters in the feature layers.
+        pad_more (bool): Whether to extend padding to preserve spatial alignment.
+        fconv (bool): Whether to use factored convolution layers.
+        **kwargs: Additional keyword arguments forwarded to :class:`VGG`.
+
+    Returns:
+        VGG: The constructed VGG-16 feature network.
     """
     if pretrained:
         kwargs['init_weights'] = False

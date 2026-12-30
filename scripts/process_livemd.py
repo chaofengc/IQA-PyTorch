@@ -1,3 +1,5 @@
+"""Generate LIVEMD dataset metadata and random train/val splits."""
+
 import os
 import scipy.io as sio
 import random
@@ -7,6 +9,7 @@ import pandas as pd
 
 
 def get_meta_info():
+    """Build the LIVEMD metadata CSV with reference, distorted names and DMOS."""
     root_dir = './datasets/LIVEmultidistortiondatabase/'
 
     parts = ['Part 1', 'Part 2']
@@ -37,6 +40,7 @@ def get_meta_info():
 
 
 def get_random_splits(seed=123):
+    """Create random train/val splits over reference images and save them."""
     random.seed(seed)
     meta_info_file = './datasets/meta_info/meta_info_LIVEMDDataset.csv'
     save_path = f'./datasets/meta_info/livemd_{seed}.pkl'

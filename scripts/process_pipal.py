@@ -1,8 +1,11 @@
+"""Generate the PIPAL metadata CSV."""
+
 import csv
 from glob import glob
 
 
 def get_meta_info():
+    """Build the PIPAL metadata CSV mapping image names to Elo scores."""
     train_label_folder = './datasets/PIPAL/Train_Label/'
 
     name_labels = []

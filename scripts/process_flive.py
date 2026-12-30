@@ -1,10 +1,6 @@
-import pickle
-import csv
-import pandas as pd
-from tqdm import tqdm
+"""Generate FLIVE dataset metadata and official split files.
 
-"""
-    The FLIVE dataset introduced by:
+The FLIVE dataset introduced by:
 
         Zhenqiang Ying, Haoran Niu, Praful Gupta, Dhruv Mahajan, Deepti Ghadiyaram, Alan Bovik.
         "From Patches to Pictures (PaQ-2-PiQ): Mapping the Perceptual Space of Picture Quality.""
@@ -24,8 +20,14 @@ from tqdm import tqdm
         https://github.com/baidut/PaQ-2-PiQ/tree/master/database/patches
 """
 
+import pickle
+import csv
+import pandas as pd
+from tqdm import tqdm
+
 
 def get_meta_info():
+    """Create FLIVE metadata CSV and official split pickle from label files."""
     patch_label_file = './datasets/FLIVE_Database/database/labels_patch.csv'
     img_label_file = './datasets/FLIVE_Database/database/labels_image.csv'
 

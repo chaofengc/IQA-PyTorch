@@ -1,4 +1,4 @@
-r"""Complex-valued steerable pyramid
+r"""Complex-valued steerable pyramid.
 
 Created by: https://github.com/tomrunia/PyTorchSteerablePyramid
 
@@ -26,15 +26,21 @@ pointOp = math_util.pointOp
 
 
 class SCFpyr_PyTorch(object):
-    """
-    This is a modified version of buildSFpyr, that constructs a
-    complex-valued steerable pyramid  using Hilbert-transform pairs
-    of filters. Note that the imaginary parts will *not* be steerable.
-    Pytorch version >= 1.8.0
+    """Construct a complex-valued steerable pyramid from Hilbert-transform pairs.
 
+    This is a modified version of buildSFpyr. Note that the imaginary parts
+    will *not* be steerable. Requires PyTorch >= 1.8.0.
     """
 
     def __init__(self, height=5, nbands=4, scale_factor=2, device=None):
+        """Initialize the steerable pyramid builder.
+
+        Args:
+            height (int): Number of pyramid levels, including low-pass and high-pass. Default: 5.
+            nbands (int): Number of orientation bands per level. Default: 4.
+            scale_factor (float): Subsampling factor between levels. Default: 2.
+            device (torch.device, optional): Device for the pyramid tensors. Defaults to CPU.
+        """
         self.height = height  # including low-pass and high-pass
         self.nbands = nbands  # number of orientation bands
         self.scale_factor = scale_factor
@@ -55,7 +61,8 @@ class SCFpyr_PyTorch(object):
     # Construction of Steerable Pyramid
 
     def build(self, im_batch):
-        """Decomposes a batch of images into a complex steerable pyramid.
+        """Decompose a batch of images into a complex steerable pyramid.
+
         The pyramid typically has ~4 levels and 4-8 orientations.
 
         Args:
@@ -64,7 +71,6 @@ class SCFpyr_PyTorch(object):
         Returns:
             pyramid: list containing torch.Tensor objects storing the pyramid
         """
-
         assert im_batch.device == self.device, (
             'Devices invalid (pyr = {}, batch = {})'.format(
                 self.device, im_batch.device

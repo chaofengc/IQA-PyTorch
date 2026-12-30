@@ -71,8 +71,7 @@ def _lazy_import_arch(network_type: str) -> None:
 
 
 def build_network(opt):
-    """
-    Build a network based on the provided options.
+    """Build a network based on the provided options.
 
     Args:
         opt (dict): Dictionary containing network options. Must include the 'type' key.

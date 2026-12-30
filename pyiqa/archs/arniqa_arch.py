@@ -1,4 +1,4 @@
-r"""ARNIQA: Learning Distortion Manifold for Image Quality Assessment
+r"""ARNIQA: Learning Distortion Manifold for Image Quality Assessment.
 
 @inproceedings{agnolucci2024arniqa,
   title={ARNIQA: Learning Distortion Manifold for Image Quality Assessment},
@@ -47,8 +47,7 @@ default_model_urls = {
 
 @ARCH_REGISTRY.register()
 class ARNIQA(nn.Module):
-    """
-    ARNIQA model implementation.
+    """ARNIQA model implementation.
 
     This class implements the ARNIQA model for image quality assessment, which combines a ResNet50 encoder
     with a regressor network for predicting image quality scores.
@@ -106,8 +105,7 @@ class ARNIQA(nn.Module):
         self.default_std = torch.Tensor(IMAGENET_DEFAULT_STD).view(1, 3, 1, 1)
 
     def forward(self, x: torch.Tensor) -> float:
-        """
-        Forward pass of the ARNIQA model.
+        """Forward pass of the ARNIQA model.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -127,8 +125,7 @@ class ARNIQA(nn.Module):
         return score
 
     def _preprocess(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """
-        Downsample the input image with a factor of 2 and normalize the original and downsampled images.
+        """Downsample the input image with a factor of 2 and normalize the original and downsampled images.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -142,8 +139,7 @@ class ARNIQA(nn.Module):
         return x, x_ds
 
     def _scale_score(self, score: torch.Tensor) -> torch.Tensor:
-        """
-        Scale the score in the range [0, 1], where higher is better.
+        """Scale the score in the range [0, 1], where higher is better.
 
         Args:
             score (torch.Tensor): The predicted score.

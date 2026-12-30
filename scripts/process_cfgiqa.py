@@ -1,8 +1,11 @@
+"""Generate CFGIQA dataset metadata from label JSON files."""
+
 import csv
 import json
 
 
 def create_cfgiqa_meta_info():
+    """Create a CFGIQA metadata CSV from train, validation, and test labels."""
     data_root = './datasets/CGFIQA/'
 
     json_files = [

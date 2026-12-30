@@ -6,15 +6,14 @@ from pyiqa.matlab_utils import exact_padding_2d
 
 
 def extract_2d_patches(x, kernel, stride=1, dilation=1, padding='same'):
-    """
-    Extracts 2D patches from a 4D tensor.
+    """Extract 2D patches from a 4D tensor.
 
     Args:
-        - x (torch.Tensor): Input tensor of shape (batch_size, channels, height, width).
-        - kernel (int): Size of the kernel to be used for patch extraction.
-        - stride (int): Stride of the kernel. Default is 1.
-        - dilation (int): Dilation rate of the kernel. Default is 1.
-        - padding (str): Type of padding to be applied. Can be "same" or "none". Default is "same".
+        x (torch.Tensor): Input tensor of shape (batch_size, channels, height, width).
+        kernel (int): Size of the kernel to be used for patch extraction.
+        stride (int): Stride of the kernel. Default is 1.
+        dilation (int): Dilation rate of the kernel. Default is 1.
+        padding (str): Type of padding to be applied. Can be "same" or "none". Default is "same".
 
     Returns:
         torch.Tensor: Extracted patches tensor of shape (batch_size, num_patches, channels, kernel, kernel).
@@ -31,8 +30,17 @@ def extract_2d_patches(x, kernel, stride=1, dilation=1, padding='same'):
 
 
 def torch_cov(tensor, rowvar=True, bias=False):
-    r"""Estimate a covariance matrix (np.cov)
+    r"""Estimate a covariance matrix like ``np.cov``.
+
     Ref: https://gist.github.com/ModarTensai/5ab449acba9df1a26c12060240773110
+
+    Args:
+        tensor (torch.Tensor): Input data matrix.
+        rowvar (bool): Treat each row as a variable when True, otherwise each column.
+        bias (bool): Normalize by N instead of N - 1 when True.
+
+    Returns:
+        torch.Tensor: Covariance matrix of the input variables.
     """
     tensor = tensor if rowvar else tensor.transpose(-1, -2)
     tensor = tensor - tensor.mean(dim=-1, keepdim=True)

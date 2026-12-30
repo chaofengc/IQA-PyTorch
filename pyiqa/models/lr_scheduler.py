@@ -1,3 +1,5 @@
+"""Learning rate schedulers with restart support."""
+
 import math
 from collections import Counter
 from torch.optim.lr_scheduler import _LRScheduler
@@ -25,6 +27,16 @@ class MultiStepRestartLR(_LRScheduler):
         restart_weights=(1,),
         last_epoch=-1,
     ):
+        """Initialize the scheduler.
+
+        Args:
+            optimizer (torch.optim.Optimizer): Wrapped optimizer.
+            milestones (list): Iterations that decrease the learning rate.
+            gamma (float): Multiplicative decrease ratio.
+            restarts (tuple): Restart iterations.
+            restart_weights (tuple): Restart weights for each restart iteration.
+            last_epoch (int): Index of the last epoch.
+        """
         self.milestones = Counter(milestones)
         self.gamma = gamma
         self.restarts = restarts
@@ -35,6 +47,7 @@ class MultiStepRestartLR(_LRScheduler):
         super(MultiStepRestartLR, self).__init__(optimizer, last_epoch)
 
     def get_lr(self):
+        """Return the learning rate for each parameter group at the current epoch."""
         if self.last_epoch in self.restarts:
             weight = self.restart_weights[self.restarts.index(self.last_epoch)]
             return [
@@ -92,6 +105,15 @@ class CosineAnnealingRestartLR(_LRScheduler):
     def __init__(
         self, optimizer, periods, restart_weights=(1,), eta_min=0, last_epoch=-1
     ):
+        """Initialize the cosine annealing scheduler with restarts.
+
+        Args:
+            optimizer (torch.optim.Optimizer): Wrapped optimizer.
+            periods (list): Period for each cosine annealing cycle.
+            restart_weights (list): Restart weights at each restart iteration.
+            eta_min (float): Minimum learning rate.
+            last_epoch (int): Index of the last epoch.
+        """
         self.periods = periods
         self.restart_weights = restart_weights
         self.eta_min = eta_min
@@ -104,6 +126,7 @@ class CosineAnnealingRestartLR(_LRScheduler):
         super(CosineAnnealingRestartLR, self).__init__(optimizer, last_epoch)
 
     def get_lr(self):
+        """Return the learning rate for each parameter group at the current epoch."""
         idx = get_position_from_periods(self.last_epoch, self.cumulative_period)
         current_weight = self.restart_weights[idx]
         nearest_restart = 0 if idx == 0 else self.cumulative_period[idx - 1]

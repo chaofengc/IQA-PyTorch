@@ -1,6 +1,4 @@
-r"""
-AHIQ Metric Implementation
-==========================
+r"""Attention-based Hybrid Image Quality (AHIQ) metric implementation.
 
 This module implements the Attention-based Hybrid Image Quality (AHIQ) assessment network as introduced in the following paper:
 
@@ -35,14 +33,10 @@ default_model_urls = {'pipal': get_url_from_name('AHIQ_vit_p8_epoch33-da3ea303.p
 
 
 class SaveOutput:
-    """
-    SaveOutput class to save intermediate outputs of layers during forward pass.
-    """
+    """Save intermediate layer outputs captured by forward hooks."""
 
     def __init__(self):
-        """Initialize the save output and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize the output store."""
         self.outputs = {}
 
     def __call__(self, module, module_in, module_out):
@@ -68,8 +62,7 @@ class SaveOutput:
 
 
 class DeformFusion(nn.Module):
-    """
-    Deformable Fusion Network.
+    """Deformable Fusion Network.
 
     Args:
         patch_size (int, optional): Size of the patches. Default is 8.
@@ -134,8 +127,7 @@ class DeformFusion(nn.Module):
 
 
 class Pixel_Prediction(nn.Module):
-    """
-    Pixel Prediction Network.
+    """Pixel Prediction Network.
 
     Args:
         inchannels (int, optional): Number of input channels. Default is 768 * 5 + 256 * 3.
@@ -204,8 +196,7 @@ class Pixel_Prediction(nn.Module):
 
 @ARCH_REGISTRY.register()
 class AHIQ(nn.Module):
-    """
-    AHIQ model implementation.
+    """AHIQ model implementation.
 
     This class implements the Attention-based Hybrid Image Quality (AHIQ) assessment network, which combines
     ResNet50 and Vision Transformer (ViT) backbones with deformable convolution layers for enhanced image quality assessment.
@@ -281,9 +272,7 @@ class AHIQ(nn.Module):
         self.crop_size = crop_size
 
     def init_saveoutput(self):
-        """
-        Initializes the SaveOutput hook to get intermediate features.
-        """
+        """Register forward hooks that store intermediate backbone features."""
         self.save_output = SaveOutput()
         hook_handles = []
         for layer in self.resnet50.modules():
@@ -296,8 +285,7 @@ class AHIQ(nn.Module):
                 hook_handles.append(handle)
 
     def fix_network(self, model):
-        """
-        Fixes the network by setting all parameters to not require gradients.
+        """Fix the network by setting all parameters to not require gradients.
 
         Args:
             model (nn.Module): The model to fix.
@@ -306,8 +294,7 @@ class AHIQ(nn.Module):
             p.requires_grad = False
 
     def preprocess(self, x):
-        """
-        Preprocesses the input tensor by normalizing it.
+        """Preprocesses the input tensor by normalizing it.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -319,8 +306,7 @@ class AHIQ(nn.Module):
         return x
 
     def get_vit_feature(self, x):
-        """
-        Gets the intermediate features from the Vision Transformer backbone.
+        """Get intermediate features from the Vision Transformer backbone.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -343,8 +329,7 @@ class AHIQ(nn.Module):
         return feat
 
     def get_resnet_feature(self, x):
-        """
-        Gets the intermediate features from the ResNet50 backbone.
+        """Get intermediate features from the ResNet50 backbone.
 
         Args:
             x (torch.Tensor): The input tensor.
@@ -365,12 +350,11 @@ class AHIQ(nn.Module):
         return feat
 
     def regress_score(self, dis, ref):
-        """
-        Computes the quality score for a distorted and reference image pair.
+        """Compute the quality score for a distorted and reference image pair.
 
         Args:
-            - dis (torch.Tensor): The distorted image.
-            - ref (torch.Tensor): The reference image.
+            dis (torch.Tensor): The distorted image.
+            ref (torch.Tensor): The reference image.
 
         Returns:
             torch.Tensor: The quality score.
@@ -398,12 +382,11 @@ class AHIQ(nn.Module):
         return score
 
     def forward(self, x, y):
-        """
-        Computes the quality score for a batch of distorted and reference image pairs.
+        """Compute the quality score for a batch of distorted and reference image pairs.
 
         Args:
-            - x (torch.Tensor): The batch of distorted images.
-            - y (torch.Tensor): The batch of reference images.
+            x (torch.Tensor): The batch of distorted images.
+            y (torch.Tensor): The batch of reference images.
 
         Returns:
             torch.Tensor: The quality scores.

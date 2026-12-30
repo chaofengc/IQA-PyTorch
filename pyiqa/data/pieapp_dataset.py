@@ -1,3 +1,5 @@
+"""PieAPP dataset."""
+
 from PIL import Image
 import os
 
@@ -11,9 +13,9 @@ from .general_fr_dataset import GeneralFRDataset
 
 @DATASET_REGISTRY.register()
 class PieAPPDataset(GeneralFRDataset):
-    """The PieAPP Dataset introduced by:
+    """The PieAPP dataset.
 
-    Prashnani, Ekta and Cai, Hong and Mostofi, Yasamin and Sen, Pradeep
+    Introduced by Prashnani, Ekta and Cai, Hong and Mostofi, Yasamin and Sen, Pradeep
     PieAPP: Perceptual Image-Error Assessment Through Pairwise Preference
     CVPR2018
     url: http://civc.ucsb.edu/graphics/Papers/CVPR2018_PieAPP/
@@ -24,6 +26,11 @@ class PieAPPDataset(GeneralFRDataset):
     """
 
     def init_path_mos(self, opt):
+        """Initialize paths and scores from the meta info file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         self.dataroot = opt['dataroot_target']
         if self.phase == 'test':
             metadata = pd.read_csv(
@@ -39,6 +46,11 @@ class PieAPPDataset(GeneralFRDataset):
         self.paths_mos = metadata.values.tolist()
 
     def get_split(self, opt):
+        """Split samples and remove duplicates for the test phase.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         super().get_split(opt)
         # remove duplicates
         if self.phase == 'test':
@@ -49,6 +61,14 @@ class PieAPPDataset(GeneralFRDataset):
             self.paths_mos = temp
 
     def __getitem__(self, index):
+        """Return images, scores, and paths for one PieAPP sample.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with image tensors, MOS or per-image scores, and paths.
+        """
         ref_path = os.path.join(self.dataroot, self.paths_mos[index][0])
         if self.phase == 'test':
             distB_path = os.path.join(self.dataroot, self.paths_mos[index][1])

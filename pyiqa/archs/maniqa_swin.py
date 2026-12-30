@@ -10,9 +10,8 @@ from timm.layers import DropPath, to_2tuple, trunc_normal_
 
 
 class Mlp(nn.Module):
-    """Two-layer feed-forward MLP with activation and dropout for Swin blocks.
+    """Two-layer feed-forward MLP with activation and dropout for Swin blocks."""
 
-    """
     def __init__(
         self,
         in_features,
@@ -56,13 +55,14 @@ class Mlp(nn.Module):
 
 
 def window_partition(x, window_size):
-    """
+    """Split an image feature map into non-overlapping windows.
+
     Args:
-        x: (B, H, W, C)
-        window_size (int): window size
+        x (torch.Tensor): Input features shaped ``(B, H, W, C)``.
+        window_size (int): Window size.
 
     Returns:
-        windows: (num_windows*B, window_size, window_size, C)
+        torch.Tensor: Windows shaped ``(num_windows*B, window_size, window_size, C)``.
     """
     B, H, W, C = x.shape
     x = x.view(B, H // window_size, window_size, W // window_size, window_size, C)
@@ -73,15 +73,16 @@ def window_partition(x, window_size):
 
 
 def window_reverse(windows, window_size, H, W):
-    """
+    """Merge a batch of windows back into an image feature map.
+
     Args:
-        windows: (num_windows*B, window_size, window_size, C)
-        window_size (int): Window size
-        H (int): Height of image
-        W (int): Width of image
+        windows (torch.Tensor): Windows shaped ``(num_windows*B, window_size, window_size, C)``.
+        window_size (int): Window size.
+        H (int): Height of image.
+        W (int): Width of image.
 
     Returns:
-        x: (B, H, W, C)
+        torch.Tensor: Reassembled features shaped ``(B, H, W, C)``.
     """
     B = int(windows.shape[0] / (H * W / window_size / window_size))
     x = windows.view(
@@ -92,8 +93,9 @@ def window_reverse(windows, window_size, H, W):
 
 
 class WindowAttention(nn.Module):
-    r"""Window based multi-head self attention (W-MSA) module with relative position bias.
-    It supports both of shifted and non-shifted window.
+    r"""Window-based multi-head self attention (W-MSA) module with relative position bias.
+
+    It supports both shifted and non-shifted windows.
 
     Args:
         dim (int): Number of input channels.
@@ -166,10 +168,15 @@ class WindowAttention(nn.Module):
         self.softmax = nn.Softmax(dim=-1)
 
     def forward(self, x, mask=None):
-        """
+        """Apply window-based multi-head attention to the input tokens.
+
         Args:
-            x: input features with shape of (num_windows*B, N, C)
-            mask: (0/-inf) mask with shape of (num_windows, Wh*Ww, Wh*Ww) or None
+            x (torch.Tensor): Input features with shape (num_windows*B, N, C).
+            mask (torch.Tensor, optional): (0/-inf) mask with shape
+                (num_windows, Wh*Ww, Wh*Ww), or None.
+
+        Returns:
+            torch.Tensor: Attention output with shape (num_windows*B, N, C).
         """
         B_, N, C = x.shape
         qkv = (
@@ -564,9 +571,8 @@ class BasicLayer(nn.Module):
 
 
 class SwinTransformer(nn.Module):
-    """Hierarchical shifted-window transformer backbone used for image feature extraction.
+    """Hierarchical shifted-window transformer backbone for feature extraction."""
 
-    """
     def __init__(
         self,
         patches_resolution,

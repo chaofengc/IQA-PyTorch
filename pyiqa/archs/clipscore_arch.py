@@ -22,7 +22,7 @@ from .arch_util import clip_preprocess_tensor
 
 @ARCH_REGISTRY.register()
 class CLIPScore(nn.Module):
-    """Compute CLIPScore between an image and one or more captions.
+    r"""Compute CLIPScore between an image and one or more captions.
 
     The implementation follows the original CLIPScore formulation and returns a
     non-negative image-text similarity score:

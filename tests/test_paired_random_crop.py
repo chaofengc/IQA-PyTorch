@@ -1,3 +1,5 @@
+"""Tests for the paired random crop transform."""
+
 import numpy as np
 import pytest
 import torch
@@ -18,6 +20,7 @@ def _coordinate_image(height, width):
 
 @pytest.mark.parametrize('num_imgs', [2, 3])
 def test_all_images_get_the_same_crop(num_imgs):
+    """Test that all images in a sample get the same random crop."""
     torch.manual_seed(0)
     crop = PairedRandomCrop(32)
 
@@ -36,6 +39,7 @@ def test_all_images_get_the_same_crop(num_imgs):
 
 
 def test_pad_if_needed():
+    """Test that small images are padded before cropping."""
     torch.manual_seed(0)
     crop = PairedRandomCrop(100, pad_if_needed=True)
 

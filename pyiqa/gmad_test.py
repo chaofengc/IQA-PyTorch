@@ -294,6 +294,7 @@ def run_gmad(
 
 
 def main():
+    """Parse command-line arguments and run the gMAD-style comparison."""
     parser = argparse.ArgumentParser(
         description=(
             'Find image pairs from a candidate directory where one NR-IQA metric '

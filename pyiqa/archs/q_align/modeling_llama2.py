@@ -44,6 +44,7 @@ except ImportError:
     # Transformers 5 removed these classes; lightweight wrappers preserve API.
     class LlamaLinearScalingRotaryEmbedding(LlamaRotaryEmbedding):
         """Compatibility wrapper for linearly scaled LLaMA rotary embeddings."""
+
         def __init__(self, *args, scaling_factor=1.0, **kwargs):
             """Initialize LlamaLinearScalingRotaryEmbedding from its configuration and constructor arguments.
 
@@ -53,11 +54,13 @@ except ImportError:
                 kwargs: Keyword arguments forwarded to the upstream implementation.
 
             Returns:
-                None; initializes module state and parameters."""
+                None; initializes module state and parameters.
+            """
             super().__init__(*args, **kwargs)
 
     class LlamaDynamicNTKScalingRotaryEmbedding(LlamaRotaryEmbedding):
         """Compatibility wrapper for dynamic-NTK LLaMA rotary embeddings."""
+
         def __init__(self, *args, scaling_factor=1.0, **kwargs):
             """Initialize LlamaDynamicNTKScalingRotaryEmbedding from its configuration and constructor arguments.
 
@@ -67,7 +70,8 @@ except ImportError:
                 kwargs: Keyword arguments forwarded to the upstream implementation.
 
             Returns:
-                None; initializes module state and parameters."""
+                None; initializes module state and parameters.
+            """
             super().__init__(*args, **kwargs)
 
 from .modeling_attn_mask_utils import _prepare_4d_causal_attention_mask, _prepare_4d_causal_attention_mask_for_sdpa
@@ -80,7 +84,8 @@ def is_flash_attn_greater_or_equal_2_10():
     """Report whether this compatibility module supports Flash Attention 2.10 or newer.
 
     Returns:
-        False in this compatibility implementation."""
+        False in this compatibility implementation.
+    """
     return False
 
 
@@ -92,7 +97,8 @@ def _flash_attn_unavailable(*args, **kwargs):
         kwargs: Keyword arguments forwarded to the upstream implementation.
 
     Returns:
-        Never returns; raises ImportError."""
+        Never returns; raises ImportError.
+    """
     raise ImportError("flash-attn helpers are unavailable in this Transformers version")
 
 
@@ -112,8 +118,8 @@ def apply_rotary_pos_emb(q, k, cos, sin, position_ids):
     return _hf_apply_rotary_pos_emb(q, k, cos, sin)
 
 class MultiwayNetwork(nn.Module):
-
     """Parallel copies of a module selected per token by modality index."""
+
     def __init__(self, module_provider, num_multiway=2):
         """Initialize MultiwayNetwork from its configuration and constructor arguments.
 
@@ -122,13 +128,13 @@ class MultiwayNetwork(nn.Module):
             num_multiway: Number of module branches selected by modality indices.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super(MultiwayNetwork, self).__init__()
 
         self.multiway = torch.nn.ModuleList([module_provider() for _ in range(num_multiway)])
     
     def forward(self, hidden_states, multiway_indices):
-
         """Run the MultiwayNetwork computation for the supplied inputs.
 
         Args:
@@ -136,7 +142,8 @@ class MultiwayNetwork(nn.Module):
             multiway_indices: Integer modality indices aligned with the first two hidden-state dimensions.
 
         Returns:
-            A tensor shaped like hidden_states with the selected modality transforms applied."""
+            A tensor shaped like hidden_states with the selected modality transforms applied.
+        """
         if len(self.multiway) == 1:
             return self.multiway[0](hidden_states)
 
@@ -156,7 +163,7 @@ class MultiwayNetwork(nn.Module):
     
 
 class LlamaAttention(nn.Module):
-    """Multi-headed attention from 'Attention Is All You Need' paper"""
+    """Multi-headed attention from 'Attention Is All You Need' paper."""
 
     def __init__(self, config: LlamaConfig, layer_idx: Optional[int] = None):
         """Initialize LlamaAttention from its configuration and constructor arguments.
@@ -166,7 +173,8 @@ class LlamaAttention(nn.Module):
             layer_idx: Index of this attention or decoder layer, used to access its key/value cache.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
         self.config = config
         self.layer_idx = layer_idx
@@ -206,7 +214,8 @@ class LlamaAttention(nn.Module):
         """Create the rotary embedding module selected by the configured RoPE scaling mode.
 
         Returns:
-            None; assigns the configured rotary embedding to self.rotary_emb."""
+            None; assigns the configured rotary embedding to self.rotary_emb.
+        """
         if "config" in inspect.signature(LlamaRotaryEmbedding.__init__).parameters:
             # Transformers 5 constructs RoPE from config directly.
             self.rotary_emb = LlamaRotaryEmbedding(config=self.config)
@@ -253,7 +262,8 @@ class LlamaAttention(nn.Module):
             bsz: Batch size represented by tensor.
 
         Returns:
-            Projected states shaped (batch, heads, sequence, head_dim)."""
+            Projected states shaped (batch, heads, sequence, head_dim).
+        """
         return tensor.view(bsz, seq_len, self.num_heads, self.head_dim).transpose(1, 2).contiguous()
 
     def forward(
@@ -280,7 +290,8 @@ class LlamaAttention(nn.Module):
             padding_mask: Deprecated alias for attention_mask; when supplied it replaces that mask.
 
         Returns:
-            Attention output (batch, sequence, hidden), optional weights, and optional cache."""
+            Attention output (batch, sequence, hidden), optional weights, and optional cache.
+        """
         bsz, q_len, _ = hidden_states.size()
 
         query_states = self.q_proj(hidden_states, )
@@ -348,10 +359,11 @@ class LlamaAttention(nn.Module):
     
 
 class LlamaFlashAttention2(LlamaAttention):
-    """
-    Llama flash attention module. This module inherits from `LlamaAttention` as the weights of the module stays
-    untouched. The only required change would be on the forward pass where it needs to correctly call the public API of
-    flash attention and deal with padding tokens in case the input contains any of them.
+    """Llama flash attention module.
+
+    This module inherits from `LlamaAttention` as the weights of the module stays untouched. The only required change
+    would be on the forward pass where it needs to correctly call the public API of flash attention and deal with
+    padding tokens in case the input contains any of them.
     """
 
     def __init__(self, *args, **kwargs):
@@ -362,7 +374,8 @@ class LlamaFlashAttention2(LlamaAttention):
             kwargs: Keyword arguments forwarded to the upstream implementation.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__(*args, **kwargs)
 
         # TODO: Should be removed once Flash Attention for RoCm is bumped to 2.1.
@@ -395,7 +408,8 @@ class LlamaFlashAttention2(LlamaAttention):
             kwargs: Keyword arguments forwarded to the upstream implementation.
 
         Returns:
-            Attention output, no attention weights, and optional cache."""
+            Attention output, no attention weights, and optional cache.
+        """
         if "padding_mask" in kwargs:
             warnings.warn(
                 "Passing `padding_mask` is deprecated and will be removed in v4.37. Please make sure use `attention_mask` instead.`"
@@ -481,9 +495,10 @@ class LlamaFlashAttention2(LlamaAttention):
     def _flash_attention_forward(
         self, query_states, key_states, value_states, attention_mask, query_length, dropout=0.0, softmax_scale=None
     ):
-        """
-        Calls the forward method of Flash Attention - if the input hidden states contain at least one padding token
-        first unpad the input, then computes the attention scores and pad the final attention scores.
+        """Call the forward method of Flash Attention.
+
+        If the input hidden states contain at least one padding token, first unpad the input, then compute the
+        attention scores and pad the final attention scores.
 
         Args:
             query_states (`torch.Tensor`):
@@ -495,6 +510,8 @@ class LlamaFlashAttention2(LlamaAttention):
             attention_mask (`torch.Tensor`):
                 The padding mask - corresponds to a tensor of size `(batch_size, seq_len)` where 0 stands for the
                 position of padding tokens and 1 for the position of non-padding tokens.
+            query_length (`int`):
+                Length of the query sequence, used to determine causal masking with older Flash Attention versions.
             dropout (`int`, *optional*):
                 Attention dropout
             softmax_scale (`float`, *optional*):
@@ -548,7 +565,8 @@ class LlamaFlashAttention2(LlamaAttention):
             query_length: Number of query positions in the current step.
 
         Returns:
-            Unpadded query/key/value states, indices, cumulative sequence lengths, and maximum lengths."""
+            Unpadded query/key/value states, indices, cumulative sequence lengths, and maximum lengths.
+        """
         indices_k, cu_seqlens_k, max_seqlen_in_batch_k = _get_unpad_data(attention_mask)
         batch_size, kv_seq_len, num_key_value_heads, head_dim = key_layer.shape
 
@@ -588,10 +606,10 @@ class LlamaFlashAttention2(LlamaAttention):
 
 
 class LlamaSdpaAttention(LlamaAttention):
-    """
-    Llama attention module using torch.nn.functional.scaled_dot_product_attention. This module inherits from
-    `LlamaAttention` as the weights of the module stays untouched. The only changes are on the forward pass to adapt to
-    SDPA API.
+    """Llama attention module using torch.nn.functional.scaled_dot_product_attention.
+
+    This module inherits from `LlamaAttention` as the weights of the module stays untouched. The only changes are on
+    the forward pass to adapt to SDPA API.
     """
 
     # Adapted from LlamaAttention.forward
@@ -617,7 +635,8 @@ class LlamaSdpaAttention(LlamaAttention):
             use_cache: Whether to return or update key/value cache state.
 
         Returns:
-            Attention output, no attention weights, and optional cache."""
+            Attention output, no attention weights, and optional cache.
+        """
         if output_attentions:
             # TODO: Improve this warning with e.g. `model.config.attn_implementation = "manual"` once this is implemented.
             logger.warning_once(
@@ -701,6 +720,7 @@ LLAMA_ATTENTION_CLASSES = {
 
 class LlamaDecoderLayer(nn.Module):
     """Single LLaMA decoder block with modality-aware attention and feed-forward layers."""
+
     def __init__(self, config: LlamaConfig, layer_idx):
         """Initialize LlamaDecoderLayer from its configuration and constructor arguments.
 
@@ -709,7 +729,8 @@ class LlamaDecoderLayer(nn.Module):
             layer_idx: Index of this attention or decoder layer, used to access its key/value cache.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         super().__init__()
 
         if not hasattr(config, "mlp_bias"):
@@ -735,20 +756,23 @@ class LlamaDecoderLayer(nn.Module):
         output_attentions: Optional[bool] = False,
         use_cache: Optional[bool] = False,
     ) -> Tuple[torch.FloatTensor, Optional[Tuple[torch.FloatTensor, torch.FloatTensor]]]:
-        """
+        """Run the decoder layer forward pass.
+
         Args:
             hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
+            modality_indicators (`torch.Tensor`, *optional*): per-token integer modality IDs used to select
+                projection branches
             attention_mask (`torch.FloatTensor`, *optional*): attention mask of size
                 `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
+            position_ids (`torch.LongTensor`, *optional*): position indices for the query sequence
+            past_key_value (`Tuple(torch.FloatTensor)`, *optional*): cached past key and value projection states
             output_attentions (`bool`, *optional*):
                 Whether or not to return the attentions tensors of all attention layers. See `attentions` under
                 returned tensors for more detail.
             use_cache (`bool`, *optional*):
                 If set to `True`, `past_key_values` key value states are returned and can be used to speed up decoding
                 (see `past_key_values`).
-            past_key_value (`Tuple(torch.FloatTensor)`, *optional*): cached past key and value projection states
         """
-
         residual = hidden_states
 
         hidden_states = self.input_layernorm(hidden_states, modality_indicators)
@@ -798,6 +822,7 @@ def model_forward(
     """Run the LLaMA decoder and return final hidden states with optional cache and diagnostics.
 
     Args:
+        self: Model instance holding the token embeddings, decoder layers, and final norm.
         input_ids: Token IDs shaped (batch, sequence); multimodal calls may contain the image-token sentinel.
         modality_indicators: Integer modality IDs aligned with sequence positions for multiway projections.
         attention_mask: Optional mask aligned with sequence positions; convention follows the selected attention backend.
@@ -810,7 +835,8 @@ def model_forward(
         return_dict: Whether to return a Transformers ModelOutput instead of a tuple.
 
     Returns:
-        A BaseModelOutputWithPast or tuple; last_hidden_state is (batch, sequence, hidden_size), with optional cache, hidden states, and attentions."""
+        A BaseModelOutputWithPast or tuple; last_hidden_state is (batch, sequence, hidden_size), with optional cache, hidden states, and attentions.
+    """
     output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
     output_hidden_states = (
         output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
@@ -905,7 +931,8 @@ def model_forward(
                     module: Layer module executed by this wrapper.
 
                 Returns:
-                    A callable suitable for checkpointing the given module."""
+                    A callable suitable for checkpointing the given module.
+                """
                 def custom_forward(*inputs):
                     # None for past_key_value
                     """Call the wrapped layer with the captured cache and attention-output setting.
@@ -914,7 +941,8 @@ def model_forward(
                         inputs: Positional tensors passed to the checkpointed layer.
 
                     Returns:
-                        The wrapped module’s forward result."""
+                        The wrapped module’s forward result.
+                    """
                     return module(*inputs, past_key_value, output_attentions)
 
                 return custom_forward
@@ -976,17 +1004,40 @@ def causal_model_forward(
     output_hidden_states: Optional[bool] = None,
     return_dict: Optional[bool] = None,
 ) -> Union[Tuple, CausalLMOutputWithPast]:
-    r"""
+    r"""Run the causal language model forward pass.
+
     Args:
+        self: Causal LM wrapper holding the base model and output projection.
+        input_ids (`torch.LongTensor` of shape `(batch_size, sequence_length)`, *optional*):
+            Indices of input sequence tokens in the vocabulary.
+        modality_indicators (`torch.Tensor`, *optional*):
+            Per-token modality IDs used to select multiway projection branches.
+        attention_mask (`torch.Tensor`, *optional*):
+            Mask to avoid performing attention on padding token indices.
+        position_ids (`torch.LongTensor` of shape `(batch_size, sequence_length)`, *optional*):
+            Indices of positions of each input sequence token.
+        past_key_values (`List[torch.FloatTensor]`, *optional*):
+            Pre-computed hidden-states used to speed up sequential decoding.
+        inputs_embeds (`torch.FloatTensor` of shape `(batch_size, sequence_length, hidden_size)`, *optional*):
+            Optionally, instead of passing `input_ids` you can choose to directly pass an embedded representation.
         labels (`torch.LongTensor` of shape `(batch_size, sequence_length)`, *optional*):
             Labels for computing the masked language modeling loss. Indices should either be in `[0, ...,
             config.vocab_size]` or -100 (see `input_ids` docstring). Tokens with indices set to `-100` are ignored
             (masked), the loss is only computed for the tokens with labels in `[0, ..., config.vocab_size]`.
+        use_cache (`bool`, *optional*):
+            If set to `True`, `past_key_values` key value states are returned.
+        output_attentions (`bool`, *optional*):
+            Whether or not to return the attentions tensors of all attention layers.
+        output_hidden_states (`bool`, *optional*):
+            Whether or not to return the hidden states of all layers.
+        return_dict (`bool`, *optional*):
+            Whether or not to return a `ModelOutput` instead of a plain tuple.
 
     Returns:
+        A `CausalLMOutputWithPast` or tuple containing the prediction scores and optional cache, hidden states, and
+        attentions.
 
     Example:
-
     ```python
     >>> from transformers import AutoTokenizer, LlamaForCausalLM
 
@@ -1000,8 +1051,8 @@ def causal_model_forward(
     >>> generate_ids = model.generate(inputs.input_ids, max_length=30)
     >>> tokenizer.batch_decode(generate_ids, skip_special_tokens=True, clean_up_tokenization_spaces=False)[0]
     "Hey, are you conscious? Can you talk to me?\nI'm not conscious, but I can talk to you."
-    ```"""
-
+    ```
+    """
     output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
     output_hidden_states = (
         output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
@@ -1060,7 +1111,8 @@ def replace_llama_modality_adaptive():
     """Install modality-aware LLaMA projections and forward methods on the imported model classes.
 
     Returns:
-        None; replaces supported LLaMA classes’ forward methods and attention projections."""
+        None; replaces supported LLaMA classes’ forward methods and attention projections.
+    """
     transformers.models.llama.configuration_llama.LlamaConfig = LlamaConfig
     transformers.models.llama.modeling_llama.LlamaAttention = LlamaAttention
     transformers.models.llama.modeling_llama.LlamaFlashAttention2 = LlamaFlashAttention2

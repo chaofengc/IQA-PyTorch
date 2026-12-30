@@ -1,4 +1,4 @@
-r"""Mathematical utilities
+r"""Mathematical utilities.
 
 Created by: https://github.com/tomrunia/PyTorchSteerablePyramid/blob/master/steerable/math_utils.py
 
@@ -14,10 +14,28 @@ import torch
 
 
 def abs(x):
+    """Compute the magnitude of complex inputs stored as real/imaginary pairs.
+
+    Args:
+        x (torch.Tensor): Tensor with last dimension of size 2.
+
+    Returns:
+        torch.Tensor: Magnitude tensor.
+    """
     return torch.sqrt(x[..., 0] ** 2 + x[..., 1] ** 2 + 1e-12)
 
 
 def roll_n(X, axis, n):
+    """Roll a tensor along one axis by moving the first ``n`` slices to the end.
+
+    Args:
+        X (torch.Tensor): Input tensor.
+        axis (int): Dimension to roll.
+        n (int): Number of elements to roll.
+
+    Returns:
+        torch.Tensor: Rolled tensor.
+    """
     f_idx = tuple(
         slice(None, None, None) if i != axis else slice(0, n, None)
         for i in range(X.dim())
@@ -32,9 +50,13 @@ def roll_n(X, axis, n):
 
 
 def batch_fftshift2d(x):
-    """Args:
-    x: An complex tensor. Shape :math:`(N, C, H, W)`.
-    Pytroch version >= 1.8.0
+    """Shift zero-frequency components to the center of the spectrum.
+
+    Args:
+        x (torch.Tensor): An complex tensor. Shape :math:`(N, C, H, W)`.
+
+    Returns:
+        torch.Tensor: Shifted tensor with a trailing real/imaginary dimension.
     """
     real, imag = x.real, x.imag
     for dim in range(1, len(real.size())):
@@ -47,10 +69,13 @@ def batch_fftshift2d(x):
 
 
 def batch_ifftshift2d(x):
-    """Args:
-        x: An input tensor. Shape :math:`(N, C, H, W, 2)`.
+    """Shift a centered spectrum back to standard order.
+
+    Args:
+        x (torch.Tensor): An input tensor. Shape :math:`(N, C, H, W, 2)`.
+
     Return:
-        An complex tensor. Shape :math:`(N, C, H, W)`.
+        torch.Tensor: An complex tensor. Shape :math:`(N, C, H, W)`.
     """
     real, imag = torch.unbind(x, -1)
     for dim in range(len(real.size()) - 1, 0, -1):
@@ -60,6 +85,15 @@ def batch_ifftshift2d(x):
 
 
 def prepare_grid(m, n):
+    """Create log-radial and angular polar coordinate grids.
+
+    Args:
+        m (int): Grid height.
+        n (int): Grid width.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: Log2 radial distance and angle grids.
+    """
     x = np.linspace(
         -(m // 2) / (m / 2), (m // 2) / (m / 2) - (1 - m % 2) * 2 / m, num=m
     )
@@ -75,6 +109,15 @@ def prepare_grid(m, n):
 
 
 def rcosFn(width, position):
+    """Compute a raised-cosine radial transition lookup table.
+
+    Args:
+        width (float): Transition width.
+        position (float): Center position of the transition.
+
+    Returns:
+        tuple[numpy.ndarray, numpy.ndarray]: Sample coordinates and function values.
+    """
     N = 256  # arbitrary
     X = np.pi * np.array(range(-N - 1, 2)) / 2 / N
     Y = np.cos(X) ** 2
@@ -85,11 +128,29 @@ def rcosFn(width, position):
 
 
 def pointOp(im, Y, X):
+    """Apply a pointwise nonlinearity defined by lookup table ``(X, Y)``.
+
+    Args:
+        im (numpy.ndarray): Input array.
+        Y (numpy.ndarray): Lookup table values.
+        X (numpy.ndarray): Lookup table coordinates.
+
+    Returns:
+        numpy.ndarray: Transformed array with the same shape as ``im``.
+    """
     out = np.interp(im.flatten(), X, Y)
     return np.reshape(out, im.shape)
 
 
 def getlist(coeff):
+    """Flatten a steerable pyramid coefficient list into a linear band list.
+
+    Args:
+        coeff (list): Pyramid coefficients grouped by scale.
+
+    Returns:
+        list: Flattened coefficients with high-pass first and low-pass last.
+    """
     straight = [bands for scale in coeff[1:-1] for bands in scale]
     straight = [coeff[0]] + straight + [coeff[-1]]
     return straight

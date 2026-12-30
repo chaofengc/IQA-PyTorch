@@ -1,3 +1,5 @@
+"""Dataset loading smoke tests driven by the default dataset configs."""
+
 from itertools import islice
 from pathlib import Path
 
@@ -25,6 +27,7 @@ with CONFIG.open() as file:
     ],
 )
 def test_datasets_loading(name):
+    """Test that configured datasets yield batches of fixed-size images."""
     opts = {
         **DATASETS[name],
         'name': 'test',
@@ -47,6 +50,7 @@ def test_datasets_loading(name):
 )
 @pytest.mark.network
 def test_fr_datasets_loading(name):
+    """Test that FR datasets pair distinct distortions with the same reference."""
     dataset = load_dataset(name)
     i, j = (-1, -2) if name == 'live' else (0, 1)
     first, second = dataset[i], dataset[j]

@@ -1,3 +1,5 @@
+"""Loss reduction and weighting utilities."""
+
 import functools
 from torch.nn import functional as F
 

@@ -1,7 +1,6 @@
-r"""Convert tensorflow weights of MUSIQ to pytorch
+r"""Convert TensorFlow weights of MUSIQ to PyTorch.
 
 Reference: https://github.com/google-research/google-research/blob/master/musiq/run_predict_image.py
-
 """
 
 import numpy as np
@@ -10,6 +9,15 @@ from pyiqa.archs.musiq_arch import MUSIQ
 
 
 def check_same(x, y):
+    """Return whether two arrays match within a small tolerance.
+
+    Args:
+        x (np.ndarray): Reference array.
+        y (np.ndarray): Array to compare.
+
+    Returns:
+        bool: Whether the mean absolute difference is below the reference scale.
+    """
     return np.abs(y - x).mean() < np.abs(x.min())
 
 
@@ -38,7 +46,10 @@ th_keys = th_params.keys()
 
 
 class TmpHead(torch.nn.Module):
+    """Temporary classification head used to map ImageNet checkpoint keys."""
+
     def __init__(self) -> None:
+        """Initialize the linear classification head."""
         super().__init__()
         self.imagenet_head = torch.nn.Linear(384, 1000)
 
@@ -50,8 +61,15 @@ total_converted_params = 0
 
 
 def convert_module(tf_same_key_strs, th_same_key_strs=None):
+    """Assign TensorFlow parameters to PyTorch parameters with matching keys.
+
+    Args:
+        tf_same_key_strs (list[str]): Keywords that TensorFlow parameter names
+            must contain.
+        th_same_key_strs (list[str], optional): Keywords that PyTorch parameter
+            names must contain. Defaults to ``tf_same_key_strs``.
+    """
     global total_converted_params
-    """assign module with the same keywords"""
     if th_same_key_strs is None:
         th_same_key_strs = tf_same_key_strs
 

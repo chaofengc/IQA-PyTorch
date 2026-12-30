@@ -42,14 +42,14 @@ default_model_urls = {
 
 
 class ResizeDataset(torch.utils.data.Dataset):
-    """
-    A placeholder Dataset that enables parallelizing the resize operation
-    using multiple CPU cores
-    files: list of all files in the folder
-    mode:
+    """Dataset that enables parallelizing the resize operation across CPU cores.
 
-        - clean: use PIL resize before calculate features
-        - legacy_pytorch: do not resize here, but before pytorch model
+    Args:
+        files (list): List of all files in the folder.
+        mode (str): Resize mode, either ``'clean'`` to use PIL resize before
+            calculating features or ``'legacy_pytorch'`` to resize before the
+            PyTorch model.
+        size (tuple): Target spatial size of resized images.
     """
 
     def __init__(self, files, mode, size=(299, 299)):
@@ -123,9 +123,7 @@ class ResizeDataset(torch.utils.data.Dataset):
 
 
 def get_reference_statistics(name, res, mode='clean', split='test', metric='FID'):
-    r"""
-    Load precomputed reference statistics for commonly used datasets
-    """
+    r"""Load precomputed reference statistics for commonly used datasets."""
     base_url = 'https://www.cs.cmu.edu/~clean-fid/stats'
     if split == 'custom':
         res = 'na'
@@ -155,8 +153,7 @@ def get_reference_statistics(name, res, mode='clean', split='test', metric='FID'
 
 
 def frechet_distance(mu1, sigma1, mu2, sigma2, eps=1e-6):
-    """
-    Compute the Fréchet distance between two multivariate Gaussians.
+    """Compute the Fréchet distance between two multivariate Gaussians.
 
     This NumPy implementation uses the stable formulation by Danica J. Sutherland.
 
@@ -233,9 +230,7 @@ def maximum_mean_discrepancy(
 
 
 def mmd_polynomial_kernel(feats1, feats2, num_subsets=100, max_subset_size=1000):
-    r"""
-    Compute the KID score given the sets of features
-    """
+    r"""Compute the KID score given the sets of features."""
     n = feats1.shape[1]
     m = min(min(feats1.shape[0], feats2.shape[0]), max_subset_size)
     t = 0
@@ -250,8 +245,9 @@ def mmd_polynomial_kernel(feats1, feats2, num_subsets=100, max_subset_size=1000)
 
 
 def mmd_rbf_kernel(x, y, sigma: float = 10.0, scale: int = 1000):
-    r"""
-    Compute MMD with RBF kernel, ref to https://github.com/google-research/google-research/blob/master/cmmd/distance.py
+    r"""Compute MMD with an RBF kernel.
+
+    Reference: https://github.com/google-research/google-research/blob/master/cmmd/distance.py
     """
     x = torch.tensor(x)
     y = torch.tensor(y)
@@ -305,9 +301,7 @@ def get_folder_features(
     description='',
     verbose=True,
 ):
-    r"""
-    Compute the inception features for a folder of image files
-    """
+    r"""Compute the inception features for a folder of image files."""
     files = scandir_images(fdir)
 
     if verbose:
@@ -462,6 +456,7 @@ class FID(nn.Module):
             batch_size (int, optional): Batch size for processing. Defaults to 8.
             device (torch.device, optional): Computation device. Defaults to cuda.
             verbose (bool, optional): Print progress messages. Defaults to True.
+            **kwargs: Additional backend-specific keyword arguments.
 
         Returns:
             float: FID or distance score between image sets.

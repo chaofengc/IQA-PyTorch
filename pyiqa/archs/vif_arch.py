@@ -1,4 +1,4 @@
-r"""VIF Metric
+r"""VIF metric.
 
 @article{sheikh2006vif,
   title={Image information and visual quality},
@@ -572,6 +572,7 @@ def sp5_filters():
 
 def corrDn(image, filt, step=1, channels=1):
     r"""Compute correlation of image with FILT, followed by downsampling.
+
     Args:
         image: A tensor. Shape :math:`(N, C, H, W)`.
         filt: A filter.
@@ -594,6 +595,7 @@ def corrDn(image, filt, step=1, channels=1):
 
 def SteerablePyramidSpace(image, height=4, order=5, channels=1):
     r"""Construct a steerable pyramid on image.
+
     Args:
         image: A tensor. Shape :math:`(N, C, H, W)`.
         height (int): Number of pyramid levels to build.
@@ -621,7 +623,8 @@ def SteerablePyramidSpace(image, height=4, order=5, channels=1):
 
 @ARCH_REGISTRY.register()
 class VIF(torch.nn.Module):
-    r"""Image Information and Visual Quality metric
+    r"""Image Information and Visual Quality metric.
+
     Args:
         channels (int): Number of channels.
         level (int): Number of levels to build.
@@ -651,6 +654,7 @@ class VIF(torch.nn.Module):
 
     def corrDn_win(self, image, filt, step=1, channels=1, start=[0, 0], end=[0, 0]):
         r"""Compute correlation of image with FILT using window, followed by downsampling.
+
         Args:
             image: A tensor. Shape :math:`(N, C, H, W)`.
             filt: A filter.
@@ -659,7 +663,6 @@ class VIF(torch.nn.Module):
             start (list): The window over which the convolution occurs.
             end (list): The window over which the convolution occurs.
         """
-
         filt_ = (
             torch.from_numpy(filt)
             .float()
@@ -691,6 +694,7 @@ class VIF(torch.nn.Module):
 
     def vifsub_est_M(self, org, dist):
         r"""Calculate the parameters of the distortion channel.
+
         Args:
             org: A reference tensor. Shape :math:`(N, C, H, W)`.
             dist: A distortion tensor. Shape :math:`(N, C, H, W)`.
@@ -763,6 +767,7 @@ class VIF(torch.nn.Module):
 
     def refparams_vecgsm(self, org):
         r"""Calculate the parameters of the reference image.
+
         Args:
             org: A reference tensor. Shape :math:`(N, C, H, W)`.
         """
@@ -808,6 +813,7 @@ class VIF(torch.nn.Module):
 
     def vif(self, x, y):
         r"""VIF metric. Order of input is important.
+
         Args:
             x: A distortion tensor. Shape :math:`(N, C, H, W)`.
             y: A reference tensor. Shape :math:`(N, C, H, W)`.
@@ -859,10 +865,17 @@ class VIF(torch.nn.Module):
         return torch.stack(num, dim=1).sum(1) / (torch.stack(den, dim=1).sum(1) + 1e-12)
 
     def forward(self, X, Y):
-        r"""Args:
-        x: A distortion tensor. Shape :math:`(N, C, H, W)`.
-        y: A reference tensor. Shape :math:`(N, C, H, W)`.
-        Order of input is important.
+        r"""Compute the VIF score between distorted and reference images.
+
+        The order of inputs is important: the first input is the distortion and
+        the second is the reference.
+
+        Args:
+            X: A distortion tensor. Shape :math:`(N, C, H, W)`.
+            Y: A reference tensor. Shape :math:`(N, C, H, W)`.
+
+        Returns:
+            torch.Tensor: VIF scores for each image pair.
         """
         assert X.shape == Y.shape, (
             'Input and reference images should have the same shape, but got'

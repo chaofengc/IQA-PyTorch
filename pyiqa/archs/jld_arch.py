@@ -1,4 +1,4 @@
-r"""JLD (Jacobian Lens Distance) metric introduced in
+r"""JLD (Jacobian Lens Distance) metric.
 
 @article{saini2026jld,
   title={JLD: Perceptual Distance Through A Jacobian Lens},
@@ -117,6 +117,12 @@ class JLDLens(nn.Module):
     """Container for the fitted lens ``U`` of shape ``(dim, k)``."""
 
     def __init__(self, dim=384, k=64):
+        """Create the lens buffer of shape ``(dim, k)``.
+
+        Args:
+            dim (int): Feature dimension of the encoder tokens.
+            k (int): Number of lens directions.
+        """
         super().__init__()
         self.register_buffer('U', torch.zeros(dim, k))
 
@@ -137,6 +143,14 @@ class JLD(nn.Module):
     """
 
     def __init__(self, variant='full', pretrained=True, pretrained_model_path=None):
+        """Load the frozen DINOv2 encoder and the fitted lens.
+
+        Args:
+            variant (str): ``'full'`` for JLD or ``'fast'`` for JLD-fast.
+            pretrained (bool): Load the DINOv2 encoder and the released lens.
+            pretrained_model_path (str, optional): Local path or URL of the lens
+                checkpoint. Defaults to the released DINOv2-S/14 block-1 k=64 lens.
+        """
         super().__init__()
         if variant not in VARIANTS:
             raise ValueError(
@@ -167,6 +181,14 @@ class JLD(nn.Module):
         self.eval()
 
     def train(self, mode=True):
+        """Set the training mode while keeping the frozen encoder in eval mode.
+
+        Args:
+            mode (bool): Whether to switch the module to training mode.
+
+        Returns:
+            JLD: This module.
+        """
         # The encoder is frozen and always runs in eval mode, also when JLD is
         # used as a loss inside a training loop.
         super().train(mode)

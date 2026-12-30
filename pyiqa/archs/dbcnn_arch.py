@@ -1,4 +1,4 @@
-r"""DBCNN Metric
+r"""DBCNN Metric.
 
 Reference:
     Zhang, Weixia, et al. "Blind image quality assessment using
@@ -69,7 +69,7 @@ class SCNN(nn.Module):
         self.classifier = nn.Linear(256, self.num_class)
 
     def _make_layers(self, in_ch, out_ch, ksz, stride, pad):
-        """Helper function to create layers for the network."""
+        """Create a convolution block used by the network."""
         if self.use_bn:
             layers = [
                 nn.Conv2d(in_ch, out_ch, ksz, stride, pad),
@@ -85,8 +85,7 @@ class SCNN(nn.Module):
         return layers
 
     def forward(self, X):
-        """
-        Forward pass for the SCNN.
+        """Forward pass for the SCNN.
 
         Args:
             X (torch.Tensor): Input tensor with shape (N, C, H, W).
@@ -172,8 +171,7 @@ class DBCNN(nn.Module):
             load_pretrained_network(self, pretrained_model_path, True, 'params')
 
     def preprocess(self, x):
-        """
-        Preprocess the input tensor.
+        """Preprocess the input tensor.
 
         Args:
             x (torch.Tensor): Input tensor with shape (N, C, H, W).
@@ -185,8 +183,7 @@ class DBCNN(nn.Module):
         return x
 
     def forward(self, X):
-        """
-        Compute IQA using DBCNN model.
+        """Compute IQA using DBCNN model.
 
         Args:
             X (torch.Tensor): An input tensor with (N, C, H, W) shape. RGB channel order for colour images.

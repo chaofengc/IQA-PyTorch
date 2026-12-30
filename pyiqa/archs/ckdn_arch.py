@@ -1,5 +1,4 @@
-"""
-CKDN model introduced by
+"""CKDN degraded-reference image quality model.
 
 Zheng, Heliang, Huan Yang, Jianlong Fu, Zheng-Jun Zha, and Jiebo Luo.
 "Learning conditional knowledge distillation for degraded-reference image quality assessment."
@@ -31,7 +30,7 @@ model_urls = {
 
 
 def conv3x3(in_planes, out_planes, stride=1, groups=1, dilation=1):
-    """3x3 convolution with padding"""
+    """3x3 convolution with padding."""
     return nn.Conv2d(
         in_planes,
         out_planes,
@@ -45,7 +44,7 @@ def conv3x3(in_planes, out_planes, stride=1, groups=1, dilation=1):
 
 
 def conv1x1(in_planes, out_planes, stride=1):
-    """1x1 convolution"""
+    """1x1 convolution."""
     return nn.Conv2d(in_planes, out_planes, kernel_size=1, stride=stride, bias=False)
 
 
@@ -67,6 +66,7 @@ class BasicBlock(nn.Module):
         ValueError: If groups or base width differ from the supported values.
         NotImplementedError: If dilation is greater than one.
     """
+
     expansion = 1
     __constants__ = ['downsample']
 
@@ -138,6 +138,7 @@ class Bottleneck(nn.Module):
         dilation (int): Dilation of the middle convolution.
         norm_layer (callable, optional): Normalization layer constructor.
     """
+
     expansion = 4
     __constants__ = ['downsample']
 
@@ -354,8 +355,7 @@ class ResNet(nn.Module):
         return nn.Sequential(*layers)
 
     def forward(self, x, y):
-        """
-        Forward pass for the ResNet model.
+        """Forward pass for the ResNet model.
 
         Args:
             x (torch.Tensor): Input tensor with shape (N, C, H, W).
@@ -379,8 +379,7 @@ class ResNet(nn.Module):
 
 
 def _resnet(arch, block, layers, pretrained, progress, **kwargs):
-    """
-    Helper function to create a ResNet model.
+    """Create a ResNet model.
 
     Args:
         arch (str): Architecture name.
@@ -413,8 +412,7 @@ def _resnet(arch, block, layers, pretrained, progress, **kwargs):
 
 @ARCH_REGISTRY.register()
 class CKDN(nn.Module):
-    """
-    CKDN metric.
+    """CKDN metric.
 
     Args:
         pretrained_model_path (str): The model path.
@@ -463,8 +461,7 @@ class CKDN(nn.Module):
             load_pretrained_network(self, default_model_urls['url'])
 
     def _default_preprocess(self, x, y):
-        """
-        Default preprocessing of CKDN.
+        """Apply default preprocessing of CKDN.
 
         Args:
             x (torch.Tensor): Input tensor with shape (N, C, H, W) in RGB format; value range, 0 ~ 1.
@@ -489,8 +486,7 @@ class CKDN(nn.Module):
         return x, y
 
     def forward(self, x, y):
-        """
-        Compute IQA using CKDN model.
+        """Compute IQA using CKDN model.
 
         Args:
             x (torch.Tensor): Input tensor with shape (N, C, H, W). RGB channel order for colour images.

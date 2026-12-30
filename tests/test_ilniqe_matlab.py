@@ -11,6 +11,7 @@ from pyiqa.matlab_utils import imresize_uint8
 
 
 def test_ilniqe_uint8_resize():
+    """Test that uint8 resize matches MATLAB imresize on calibration pixels."""
     # MATLAB R2026b imresize on I19. These pixels exercise both half-up
     # rounding and the order of operations in the coordinate calculation.
     path = Path(__file__).resolve().parents[1] / 'ResultsCalibra/dist_dir/I19.bmp'
@@ -22,6 +23,7 @@ def test_ilniqe_uint8_resize():
 
 
 def test_ilniqe_flat_patch_gradients():
+    """Test that flat-patch magnitudes match the reference and keep gradients."""
     dx = torch.tensor([0.0, 3e-14, 3.0], dtype=torch.double, requires_grad=True)
     dy = dx.new_tensor([0.0, 4e-14, 4.0])
     magnitude = _ilniqe_magnitude(dx, dy)

@@ -1,9 +1,8 @@
-r"""Color space conversion functions
+r"""Color space conversion functions.
 
 Created by: https://github.com/photosynthesis-team/piq/blob/master/piq/functional/colour_conversion.py
 
 Modified by: Chaofeng Chen (https://github.com/chaofengc)
-
 """
 
 from typing import Union, Dict
@@ -14,6 +13,15 @@ from pyiqa.matlab_utils.functions import diff_round, matlab_gray as matlab_gray
 
 
 def safe_frac_pow(x: torch.Tensor, p) -> torch.Tensor:
+    """Compute a signed fractional power with epsilon stabilization.
+
+    Args:
+        x (torch.Tensor): Input tensor.
+        p (float): Exponent applied to the magnitude.
+
+    Returns:
+        torch.Tensor: Element-wise signed power.
+    """
     EPS = torch.finfo(x.dtype).eps
     return torch.sign(x) * torch.abs(x + EPS).pow(p)
 
@@ -21,11 +29,16 @@ def safe_frac_pow(x: torch.Tensor, p) -> torch.Tensor:
 def to_y_channel(
     img: torch.Tensor, out_data_range: float = 1.0, color_space: str = 'yiq'
 ) -> torch.Tensor:
-    r"""Change to Y channel
+    r"""Convert an RGB image tensor to its luminance channel.
+
     Args:
-        image tensor: tensor with shape (N, 3, H, W) in range [0, 1].
+        img (torch.Tensor): RGB image tensor with shape ``(N, 3, H, W)`` in
+            range ``[0, 1]``.
+        out_data_range (float): Output value range scaling factor.
+        color_space (str): Color space used to compute the luminance channel.
+
     Returns:
-        image tensor: Y channel of the input tensor
+        torch.Tensor: Luminance channel tensor with shape ``(N, 1, H, W)``.
     """
     assert img.ndim == 4 and img.shape[1] == 3, (
         'input image tensor should be RGB image batches with shape (N, 3, H, W)'
@@ -47,7 +60,7 @@ def to_y_channel(
 
 
 def rgb2ycbcr(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of YCbCr images
+    r"""Convert a batch of RGB images to a batch of YCbCr images.
 
     It implements the ITU-R BT.601 conversion for standard-definition
     television. See more details in
@@ -76,7 +89,7 @@ def rgb2ycbcr(x: torch.Tensor) -> torch.Tensor:
 
 
 def ycbcr2rgb(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of YCbCr images to a batch of RGB images
+    r"""Convert a batch of YCbCr images to a batch of RGB images.
 
     It implements the inversion of the above rgb2ycbcr function.
 
@@ -106,7 +119,7 @@ def ycbcr2rgb(x: torch.Tensor) -> torch.Tensor:
 
 
 def rgb2lmn(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of LMN images
+    r"""Convert a batch of RGB images to a batch of LMN images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). RGB colour space.
@@ -124,7 +137,7 @@ def rgb2lmn(x: torch.Tensor) -> torch.Tensor:
 
 
 def rgb2xyz(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of XYZ images
+    r"""Convert a batch of RGB images to a batch of XYZ images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). RGB colour space.
@@ -154,7 +167,7 @@ def rgb2xyz(x: torch.Tensor) -> torch.Tensor:
 def xyz2lab(
     x: torch.Tensor, illuminant: str = 'D50', observer: str = '2'
 ) -> torch.Tensor:
-    r"""Convert a batch of XYZ images to a batch of LAB images
+    r"""Convert a batch of XYZ images to a batch of LAB images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). XYZ colour space.
@@ -218,7 +231,7 @@ def xyz2lab(
 
 
 def rgb2lab(x: torch.Tensor, data_range: Union[int, float] = 255) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of LAB images
+    r"""Convert a batch of RGB images to a batch of LAB images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). RGB colour space.
@@ -231,7 +244,7 @@ def rgb2lab(x: torch.Tensor, data_range: Union[int, float] = 255) -> torch.Tenso
 
 
 def rgb2yiq(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of YIQ images
+    r"""Convert a batch of RGB images to a batch of YIQ images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). RGB colour space.
@@ -255,7 +268,7 @@ def rgb2yiq(x: torch.Tensor) -> torch.Tensor:
 
 
 def rgb2lhm(x: torch.Tensor) -> torch.Tensor:
-    r"""Convert a batch of RGB images to a batch of LHM images
+    r"""Convert a batch of RGB images to a batch of LHM images.
 
     Args:
         x: Batch of images with shape (N, 3, H, W). RGB colour space.

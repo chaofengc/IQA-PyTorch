@@ -52,6 +52,7 @@ def make_layers(cfg: List[Union[str, int]]) -> nn.Sequential:
 @ARCH_REGISTRY.register()
 class WaDIQaM(nn.Module):
     """WaDIQaM model.
+
     Args:
         metric_type (String): Choose metric mode.
         weighted_average (Boolean): Average the weight.
@@ -159,7 +160,7 @@ class WaDIQaM(nn.Module):
             self.load_state_dict(state_dict, strict=True)
 
     def _get_random_patches(self, x, y=None):
-        """train with random crop patches"""
+        """Return random cropped patches for training."""
         self.patch_num = self.train_patch_num
 
         b, c, h, w = x.shape
@@ -182,7 +183,7 @@ class WaDIQaM(nn.Module):
             return cropped_x
 
     def _get_nonoverlap_patches(self, x, y=None):
-        """test with non overlap patches"""
+        """Return non-overlapping patches for testing."""
         self.patch_num = 0
 
         b, c, h, w = x.shape
@@ -236,6 +237,7 @@ class WaDIQaM(nn.Module):
 
     def forward(self, x, y=None):
         r"""WaDIQaM model.
+
         Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
             y: A reference tensor. Shape :math:`(N, C, H, W)`.

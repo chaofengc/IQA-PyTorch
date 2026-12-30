@@ -1,4 +1,4 @@
-r"""GMSD Metric
+r"""Gradient Magnitude Similarity Deviation (GMSD) metric.
 
 @article{xue2013gmsd,
   title={Gradient magnitude similarity deviation: A highly efficient perceptual image quality index},
@@ -35,13 +35,17 @@ def gmsd(
     channels: int = 3,
     test_y_channel: bool = True,
 ) -> torch.Tensor:
-    r"""GMSD metric.
+    r"""Compute Gradient Magnitude Similarity Deviation for a batch of images.
+
     Args:
-        - x: A distortion tensor. Shape :math:`(N, C, H, W)`.
-        - y: A reference tensor. Shape :math:`(N, C, H, W)`.
-        - T: A positive constant that supplies numerical stability.
-        - channels: Number of channels.
-        - test_y_channel: bool, whether to use y channel on ycbcr.
+        x (torch.Tensor): A distortion tensor. Shape :math:`(N, C, H, W)`.
+        y (torch.Tensor): A reference tensor. Shape :math:`(N, C, H, W)`.
+        T (int): A positive constant that supplies numerical stability.
+        channels (int): Number of channels.
+        test_y_channel (bool): Whether to use the Y channel on YCbCr.
+
+    Returns:
+        torch.Tensor: GMSD scores, one per image in the batch.
     """
     if test_y_channel:
         x = preprocess_rgb(x, True, 255)
@@ -62,6 +66,7 @@ def gmsd(
 @ARCH_REGISTRY.register()
 class GMSD(nn.Module):
     r"""Gradient Magnitude Similarity Deviation Metric.
+
     Args:
         - channels: Number of channels.
         - test_y_channel: bool, whether to use y channel on ycbcr.
@@ -85,10 +90,15 @@ class GMSD(nn.Module):
         self.test_y_channel = test_y_channel
 
     def forward(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-        r"""Args:
-        x: A distortion tensor. Shape :math:`(N, C, H, W)`.
-        y: A reference tensor. Shape :math:`(N, C, H, W)`.
-        Order of input is important.
+        r"""Compute GMSD scores for distorted and reference image batches.
+
+        Args:
+            x (torch.Tensor): A distortion tensor. Shape :math:`(N, C, H, W)`.
+            y (torch.Tensor): A reference tensor. Shape :math:`(N, C, H, W)`.
+                Order of input is important.
+
+        Returns:
+            torch.Tensor: GMSD scores, one per image in the batch.
         """
         assert x.shape == y.shape, (
             f'Input and reference images should have the same shape, but got {x.shape} and {y.shape}'

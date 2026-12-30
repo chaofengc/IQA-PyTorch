@@ -1,4 +1,4 @@
-"""HaarPSI, Reisenhofer et al. https://www.math.uni-bremen.de/cda/HaarPSI/"""
+"""HaarPSI metric, Reisenhofer et al. https://www.math.uni-bremen.de/cda/HaarPSI/."""
 
 import torch
 import torch.nn.functional as F
@@ -11,11 +11,27 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 @ARCH_REGISTRY.register()
 class HaarPSI(nn.Module):
+    """Compute the Haar wavelet-based perceptual similarity index (HaarPSI)."""
+
     def __init__(self, subsample=True):
+        """Configure optional subsampling of the input images.
+
+        Args:
+            subsample (bool): Downsample images by a factor of two before computing HaarPSI.
+        """
         super().__init__()
         self.subsample = subsample
 
     def forward(self, x, y):
+        """Compute HaarPSI scores for distorted and reference image batches.
+
+        Args:
+            x (torch.Tensor): Distorted images shaped ``(N, C, H, W)``.
+            y (torch.Tensor): Reference images with the same shape.
+
+        Returns:
+            torch.Tensor: HaarPSI dissimilarity scores, one per image in the batch.
+        """
         images = torch.cat((x, y)) * 255
         if images.size(1) == 3:
             yiq = images.new_tensor(

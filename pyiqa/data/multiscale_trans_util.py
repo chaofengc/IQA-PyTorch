@@ -1,4 +1,4 @@
-r"""Preprocessing utils for Multiscale Transformer
+r"""Preprocessing utils for Multiscale Transformer.
 
 Reference: https://github.com/google-research/google-research/blob/5c622d523c/musiq/model/preprocessing.py
 
@@ -13,8 +13,19 @@ from torch.nn import functional as F
 
 
 def extract_image_patches(x, kernel, stride=1, dilation=1):
-    """
+    """Extract image patches with TensorFlow-style SAME padding.
+
     Ref: https://stackoverflow.com/a/65886666
+
+    Args:
+        x: Input image tensor with shape (b, c, h, w).
+        kernel: Kernel size of the patch extraction.
+        stride: Stride between patches. Default: 1.
+        dilation: Dilation factor. Default: 1.
+
+    Returns:
+        torch.Tensor: Extracted patches of shape
+        (b, c * kernel * kernel, num_patches).
     """
     # Do TF 'SAME' Padding
     b, c, h, w = x.shape
@@ -32,17 +43,19 @@ def extract_image_patches(x, kernel, stride=1, dilation=1):
 
 
 def _ceil_divide_int(x, y):
-    """Returns ceil(x / y) as int"""
+    """Return the ceiling of ``x / y`` as an integer."""
     return int(math.ceil(x / y))
 
 
 def resize_preserve_aspect_ratio(image, h, w, longer_side_length):
     """Aspect-ratio-preserving resizing with tf.image.ResizeMethod.GAUSSIAN.
+
     Args:
       image: The image tensor (n_crops, c, h, w).
       h: Height of the input image.
       w: Width of the input image.
       longer_side_length: The length of the longer side after resizing.
+
     Returns:
       A tuple of [Image after resizing, Resized height, Resized width].
     """
@@ -56,10 +69,12 @@ def resize_preserve_aspect_ratio(image, h, w, longer_side_length):
 
 
 def _pad_or_cut_to_max_seq_len(x, max_seq_len):
-    """Pads (or cuts) patch tensor `max_seq_len`.
+    """Pad or crop the patch tensor to `max_seq_len`.
+
     Args:
         x: input tensor of shape (n_crops, c, num_patches).
         max_seq_len: max sequence length.
+
     Returns:
         The padded or cropped tensor of shape (n_crops, c, max_seq_len).
     """
@@ -74,12 +89,15 @@ def _pad_or_cut_to_max_seq_len(x, max_seq_len):
 
 
 def get_hashed_spatial_pos_emb_index(grid_size, count_h, count_w):
-    """Get hased spatial pos embedding index for each patch.
+    """Get hashed spatial position embedding index for each patch.
+
     The size H x W is hashed to grid_size x grid_size.
+
     Args:
       grid_size: grid size G for the hashed-based spatial positional embedding.
       count_h: number of patches in each row for the image.
       count_w: number of patches in each column for the image.
+
     Returns:
       hashed position of shape (1, HxW). Each value corresponded to the hashed
       position index in [0, grid_size x grid_size).
@@ -113,7 +131,8 @@ def _extract_patches_and_positions_from_image(
     scale_id,
     max_seq_len,
 ):
-    """Extracts patches and positional embedding lookup indexes for a given image.
+    """Extract patches and positional embedding lookup indexes for a given image.
+
     Args:
       image: the input image of shape [n_crops, c, h, w]
       patch_size: the extracted patch size.
@@ -127,6 +146,7 @@ def _extract_patches_and_positions_from_image(
       max_seq_len: maximum sequence length for the number of patches. If
         max_seq_len = 0, no patch is returned. If max_seq_len < 0 then we return
         all the patches.
+
     Returns:
       A concatenating vector of (patches, HSE, SCE, input mask). The tensor shape
       is (n_crops, num_patches, patch_size * patch_size * c + 3).
@@ -162,7 +182,8 @@ def get_multiscale_patches(
     longer_side_lengths=[224, 384],
     max_seq_len_from_original_res=None,
 ):
-    """Extracts image patches from multi-scale representation.
+    """Extract image patches from multi-scale representation.
+
     Args:
       image: input image tensor with shape [n_crops, 3, h, w]
       patch_size: patch size.
@@ -173,6 +194,7 @@ def get_multiscale_patches(
       max_seq_len_from_original_res: Maximum number of patches extracted from
         original resolution. <0 means use all the patches from the original
         resolution. None means we don't use original resolution input.
+
     Returns:
       A concatenating vector of (patches, HSE, SCE, input mask). The tensor shape
       is (n_crops, num_patches, patch_size * patch_size * c + 3).

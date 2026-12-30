@@ -1,4 +1,5 @@
 r"""NIMA model.
+
 Reference:
     Talebi, Hossein, and Peyman Milanfar. "NIMA: Neural image assessment."
     IEEE transactions on image processing 27, no. 8 (2018): 3998-4011.

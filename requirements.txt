@@ -1,11 +1,7 @@
-accelerate
-addict
 datasets
 bitsandbytes; sys_platform != 'darwin'
 einops
-facexlib
 ftfy
-future
 huggingface-hub
 numpy
 opencv-python-headless
@@ -16,9 +12,7 @@ pytest
 pyyaml
 regex
 requests
-scikit-image
 scipy
-sentencepiece
 # JLD uses dynamic_img_size in the DINOv2 vision transformer.
 timm>=0.9.6
 torch>=1.13

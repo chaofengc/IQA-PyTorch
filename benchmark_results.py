@@ -1,3 +1,5 @@
+"""Benchmark script for evaluating IQA metrics on configured datasets."""
+
 import argparse
 import yaml
 import csv
@@ -14,6 +16,16 @@ from pyiqa import create_metric
 
 
 def str_to_bool(s: str) -> bool:
+    """Parse a textual boolean flag into a Python value.
+
+    Args:
+        s (str): Input string to interpret. Recognized true/false tokens are
+            converted to booleans; any other value is returned unchanged.
+
+    Returns:
+        bool or str: ``True``/``False`` for recognized tokens, otherwise the
+        stripped and lowercased input string.
+    """
     true_values = {'true', '1', 'yes', 'y', 't', 'on'}
     false_values = {'false', '0', 'no', 'n', 'f', 'off'}
 
@@ -29,7 +41,7 @@ def str_to_bool(s: str) -> bool:
 
 
 def main():
-    """benchmark test demo for pyiqa."""
+    """Benchmark test demo for pyiqa."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         '-m', type=str, nargs='+', default=None, help='metric name list.'

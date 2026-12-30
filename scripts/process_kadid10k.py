@@ -1,7 +1,10 @@
+"""Generate KADID-10k dataset metadata from the DMOS CSV file."""
+
 import csv
 
 
 def get_meta_info():
+    """Create KADID-10k metadata CSV with reference and distortion labels."""
     info_file = './datasets/kadid10k/dmos.csv'
 
     save_meta_path = './datasets/meta_info/meta_info_KADID10kDataset.csv'

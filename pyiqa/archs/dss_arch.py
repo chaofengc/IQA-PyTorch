@@ -36,6 +36,7 @@ class DSS(nn.Module):
     """Compare complete 8x8 blocks using local DCT contrast and DC correlation."""
 
     def __init__(self):
+        """Initialize the DCT subband indices and weights."""
         super().__init__()
         freq = (torch.arange(8, dtype=torch.float64) + 0.5).square()
         weights = torch.exp(-(freq[:, None] + freq) / (2 * 1.55**2)).flatten()
@@ -45,6 +46,15 @@ class DSS(nn.Module):
         self.register_buffer('weights', (weights / weights.sum()).float())
 
     def forward(self, x, y):
+        """Compute the DSS index between two images.
+
+        Args:
+            x (torch.Tensor): First image tensor with shape (N, C, H, W).
+            y (torch.Tensor): Second image tensor with the same shape as ``x``.
+
+        Returns:
+            torch.Tensor: DSS similarity score for each image pair.
+        """
         if x.shape != y.shape or min(x.shape[-2:]) < 8:
             raise ValueError('DSS requires matching images of at least 8x8 pixels.')
 

@@ -1,3 +1,5 @@
+"""Generate BAPPS dataset metadata and split files."""
+
 import os
 import numpy as np
 import pickle
@@ -8,6 +10,15 @@ from pyiqa.utils.img_util import is_image_file
 
 
 def make_dataset(dir, max_dataset_size=float('inf')):
+    """List image files under a directory.
+
+    Args:
+        dir (str): Directory to scan.
+        max_dataset_size (int or float): Maximum number of images to return.
+
+    Returns:
+        list[str]: Image file paths.
+    """
     images = []
     assert os.path.isdir(dir), '%s is not a valid directory' % dir
 
@@ -20,6 +31,7 @@ def make_dataset(dir, max_dataset_size=float('inf')):
 
 
 def get_meta_info():
+    """Create BAPPS metadata CSV and split pickle from dataset files."""
     # 2afc triplets
     root_dir = './datasets/PerceptualSimilarity/dataset/2afc'
 

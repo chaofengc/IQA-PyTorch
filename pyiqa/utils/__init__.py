@@ -1,3 +1,5 @@
+"""Utility helpers for image I/O, logging, color conversion, and downloads."""
+
 from .img_util import (
     crop_border,
     imfrombytes,

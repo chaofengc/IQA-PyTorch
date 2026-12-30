@@ -1,3 +1,5 @@
+"""Tests for HyperNet evaluation output shapes."""
+
 import numpy as np
 import torch
 
@@ -6,6 +8,7 @@ from pyiqa.metrics.correlation_coefficient import calculate_plcc, calculate_srcc
 
 
 def test_hypernet_eval_output_shape_matches_train_and_metrics():
+    """Test that eval batches keep the training shape for metric aggregation."""
     model = HyperNet(pretrained=False, backbone_pretrain=False, num_crop=2)
     model.train()
     train_out = model(torch.rand(2, 3, 224, 224))

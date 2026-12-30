@@ -16,12 +16,14 @@ CALIBRATION_DIR = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
 
 @pytest.mark.parametrize('size', [5, 8])
 def test_block_dct(size):
+    """Test that block_dct2 matches applying dct2d to each block."""
     blocks = torch.rand(2, 5, size, size, dtype=torch.float64)
     torch.testing.assert_close(block_dct2(blocks), dct2d(blocks))
 
 
 @pytest.mark.parametrize('border', [1, 2])
 def test_partial_blocks_keep_matlab_grid(border):
+    """Test that padded_blocks keeps partial blocks on the MATLAB grid."""
     # BLIINDS-II and NRQM share the 3x3 grid with different halo widths.
     x = torch.arange(1.0, 21.0).reshape(1, 1, 4, 5)
     blocks = padded_blocks(x, 3, border)
@@ -37,6 +39,7 @@ def test_partial_blocks_keep_matlab_grid(border):
 
 @pytest.mark.parametrize('prewitt', [True, False])
 def test_gradient_channels_and_zero_derivative(prewitt):
+    """Test that gradient magnitude is per-channel with finite gradients."""
     x = torch.rand(2, 3, 8, 9)
     x[:, 0].zero_()
     x.requires_grad_()
@@ -50,12 +53,14 @@ def test_gradient_channels_and_zero_derivative(prewitt):
 
 
 def test_even_averaging_origin():
+    """Test that even downsampling uses the expected averaging origin."""
     image = torch.arange(1.0, 10.0).reshape(1, 1, 3, 3)
     expected = torch.tensor([[[[3.0, 2.25], [3.75, 2.25]]]])
     torch.testing.assert_close(average_subsample(image, 2), expected)
 
 
 def test_uint8_half_resize():
+    """Test that uint8 resizing rounds half up between passes."""
     # Each separable pass must round half up and saturate before the next.
     image = torch.arange(256.0).reshape(1, 1, 16, 16)
     result = imresize_uint8(image, scale=0.5)
@@ -79,6 +84,7 @@ def test_uint8_half_resize():
     ],
 )
 def test_identical_and_flat_inputs(name, expected):
+    """Test that identical and flat inputs give the expected finite gradients."""
     metric = pyiqa.create_metric(
         name, as_loss=True, loss_reduction='none', device='cpu'
     )
@@ -96,6 +102,7 @@ def test_identical_and_flat_inputs(name, expected):
     [('dss', 1, False), ('ms_gmsd', 0, True), ('ms_gmsdc', 0, True)],
 )
 def test_batch_gradients_and_limits(name, expected, lower_better):
+    """Test that batched metrics match limits and validate input shapes."""
     metric = pyiqa.create_metric(
         name, device='cpu', as_loss=True, loss_reduction='none'
     )
@@ -118,6 +125,7 @@ def test_batch_gradients_and_limits(name, expected, lower_better):
 
 
 def test_dss_partial_and_single_block():
+    """Test that DSS handles partial and single blocks."""
     metric = pyiqa.create_metric('dss', device='cpu')
     a, b = torch.rand(2, 2, 1, 15, 13)
     scores = metric(a, b)
@@ -126,6 +134,7 @@ def test_dss_partial_and_single_block():
 
 
 def test_ms_gmsd_chroma_only_difference():
+    """Test that MS-GMSD and MS-GMSDc differ on chroma-only changes."""
     gray = pyiqa.create_metric('ms_gmsd', device='cpu')
     color = pyiqa.create_metric('ms_gmsdc', device='cpu')
     x = torch.zeros(1, 3, 31, 32)
@@ -141,6 +150,7 @@ def test_ms_gmsd_chroma_only_difference():
 
 @pytest.fixture(scope='module')
 def matlab_scores():
+    """Load the official calibration scores keyed by metric name."""
     with (CALIBRATION_DIR / 'results_official.csv').open() as file:
         scores = {}
         for row in csv.DictReader(file):
@@ -178,6 +188,7 @@ def _load_batch(filenames):
     ],
 )
 def test_matlab_batch(name, matlab_scores, device):
+    """Test that metric scores match the official MATLAB values."""
     files = ['I03.bmp', 'I19.bmp']
     metric = pyiqa.create_metric(name, device=device)
     score = metric(*_load_batch(files))
@@ -189,6 +200,7 @@ def test_matlab_batch(name, matlab_scores, device):
 
 @pytest.mark.calibration
 def test_dss_matlab_scores(comparison_device, matlab_scores):
+    """Test that DSS matches the official MATLAB scores on each device."""
     device = comparison_device
     metric = pyiqa.create_metric('dss', device=device)
     for filename, expected in matlab_scores['dss'].items():

@@ -1,3 +1,5 @@
+"""BAPPS dataset."""
+
 from PIL import Image
 import os
 
@@ -12,9 +14,9 @@ import pandas as pd
 
 @DATASET_REGISTRY.register()
 class BAPPSDataset(BaseIQADataset):
-    """The BAPPS Dataset introduced by:
+    """The BAPPS dataset.
 
-    Zhang, Richard and Isola, Phillip and Efros, Alexei A and Shechtman, Eli and Wang, Oliver
+    Introduced by Zhang, Richard and Isola, Phillip and Efros, Alexei A and Shechtman, Eli and Wang, Oliver
     The Unreasonable Effectiveness of Deep Features as a Perceptual Metric.
     CVPR2018
     url: https://github.com/richzhang/PerceptualSimilarity
@@ -28,6 +30,11 @@ class BAPPSDataset(BaseIQADataset):
     """
 
     def init_path_mos(self, opt):
+        """Initialize paths and MOS values from the meta info file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         if opt.get('override_phase', None) is None:
             self.phase = opt['phase']
         else:
@@ -41,6 +48,11 @@ class BAPPSDataset(BaseIQADataset):
         self.paths_mos = pd.read_csv(opt['meta_info_file']).values.tolist()
 
     def get_split(self, opt):
+        """Split samples by dataset mode and optional validation types.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         super().get_split(opt)
 
         val_types = opt.get('val_types', None)
@@ -59,6 +71,15 @@ class BAPPSDataset(BaseIQADataset):
             self.paths_mos = tmp_paths_mos
 
     def __getitem__(self, index):
+        """Return the distorted images, optional reference, and preference label.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with distorted image tensors, preference label, and
+            paths, including the reference image for 2AFC data.
+        """
         is_jnd_data = self.paths_mos[index][0] == 'jnd'
         distA_path = os.path.join(self.dataroot, self.paths_mos[index][1])
         distB_path = os.path.join(self.dataroot, self.paths_mos[index][2])

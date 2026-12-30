@@ -1,7 +1,10 @@
+"""Generate the PIQ metadata CSV with device and scene splits."""
+
 import csv
 
 
 def get_meta_info(root_dir, save_meta_path):
+    """Build the PIQ metadata CSV with attribute scores and split columns."""
     attrs = ['Details', 'Exposure', 'Overall']
 
     rows_all = []

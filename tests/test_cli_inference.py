@@ -15,6 +15,7 @@ from pyiqa import cli_inference, pyiqa_cmd
 
 @pytest.fixture
 def inputs(tmp_path):
+    """Create target and reference folders with mixed image shapes."""
     target, ref = tmp_path / 'input', tmp_path / 'reference'
     target.mkdir()
     ref.mkdir()
@@ -25,6 +26,7 @@ def inputs(tmp_path):
 
 
 def test_mixed_shapes_share_decodes_and_preserve_order(inputs, tmp_path, monkeypatch):
+    """Test that batched mixed-shape inputs match the unbatched results."""
     output = tmp_path / 'scores.json'
     args = ['psnr', 'ssim', 'entropy', *inputs, '-o', str(output)]
     pyiqa_cmd.main(args)
@@ -43,6 +45,7 @@ def test_mixed_shapes_share_decodes_and_preserve_order(inputs, tmp_path, monkeyp
 
 
 def test_sequential_csv(inputs, tmp_path, monkeypatch):
+    """Test that sequential mode writes per-image and mean rows to CSV."""
     path = tmp_path / 'scores.csv'
     read = Mock(wraps=cli_inference.imread2tensor)
     monkeypatch.setattr(cli_inference, 'imread2tensor', read)
@@ -62,6 +65,7 @@ def test_sequential_csv(inputs, tmp_path, monkeypatch):
 
 
 def test_folder_metrics_json(inputs, tmp_path, monkeypatch):
+    """Test that folder metrics are summarized in the JSON output."""
     path = tmp_path / 'scores.json'
     models = {
         'fid': Mock(return_value=2.5),
@@ -88,6 +92,7 @@ def test_folder_metrics_json(inputs, tmp_path, monkeypatch):
 
 
 def test_demo_legacy_csv(inputs, tmp_path, monkeypatch):
+    """Test that the demo script writes the legacy two-column CSV."""
     path = tmp_path / 'legacy.csv'
     monkeypatch.setattr(
         sys, 'argv', ['inference_iqa.py', *inputs, '--save_file', str(path)]
@@ -100,6 +105,7 @@ def test_demo_legacy_csv(inputs, tmp_path, monkeypatch):
 
 
 def test_invalid_batch_output_is_not_broadcast(inputs, tmp_path, monkeypatch, capsys):
+    """Test that a single scalar output is not broadcast across a batch."""
     path = tmp_path / 'bad.json'
     model = Mock(metric_mode='FR', return_value=torch.tensor(1.0))
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', Mock(return_value=model))
@@ -114,11 +120,13 @@ def test_invalid_batch_output_is_not_broadcast(inputs, tmp_path, monkeypatch, ca
     [('--batch-size', '0'), ('--num-workers', '-1'), ('-o', 'scores.txt')],
 )
 def test_invalid_options(inputs, option, value):
+    """Test that invalid CLI option values exit with status 2."""
     with pytest.raises(SystemExit, match='2'):
         pyiqa_cmd.main(['psnr', *inputs, option, value])
 
 
 def test_nonfinite_scores_remain_visible(inputs, tmp_path, monkeypatch):
+    """Test that NaN scores are emitted as JSON null."""
     model = Mock(metric_mode='NR', return_value=torch.tensor(float('nan')))
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', Mock(return_value=model))
     path = tmp_path / 'scores.json'

@@ -24,11 +24,13 @@ from pyiqa.matlab_utils.nss_feature import estimate_aggd_param
 
 
 def pattern(h, w):
+    """Return a reproducible 2D test pattern of the given size."""
     y, x = torch.meshgrid(torch.arange(h), torch.arange(w), indexing='ij')
     return ((x**2 + 3 * y**2 + 7 * x * y + 13 * x) % 256).double()[None, None]
 
 
 def test_niqe_no_complete_rows_isolated():
+    """Test that images without complete rows are isolated as NaN."""
     kwargs = dict(mu_pris_param=torch.zeros(36), cov_pris_param=torch.eye(36))
     img = pattern(192, 192) / 255
     actual = calculate_niqe(torch.cat([img, torch.zeros_like(img)]), **kwargs)
@@ -39,6 +41,7 @@ def test_niqe_no_complete_rows_isolated():
 
 
 def test_brisque_libsvm_text_precision_and_gradient():
+    """Test that LIBSVM text rounding matches the reference and gradients."""
     f = torch.linspace(
         0.0123456789, 1.987654321, 36, dtype=torch.float64, requires_grad=True
     )
@@ -53,6 +56,7 @@ def test_brisque_libsvm_text_precision_and_gradient():
 
 
 def test_matlab_gray():
+    """Test that matlab_gray matches MATLAB rgb2gray on primary colors."""
     # MATLAB rgb2gray on uint8 primaries, plus a color near a rounding boundary.
     rgb = torch.tensor([[255, 0, 0], [0, 255, 0], [0, 0, 255], [1, 77, 0]])
     x = rgb.float().T[None, :, None, :] / 255
@@ -62,6 +66,7 @@ def test_matlab_gray():
 
 
 def test_brisque_two_scale_features():
+    """Test that two-scale BRISQUE features match MATLAB values."""
     # brisque_feature.m, including the second scale and a diagonal product.
     x = pattern(96, 112)
     features = torch.cat(
@@ -76,6 +81,7 @@ def test_brisque_two_scale_features():
 
 
 def test_niqe_reference_features_with_identity_covariance():
+    """Test that NIQE matches the reference with identity covariance."""
     # computequality.m with a zero pristine mean and identity covariance.
     x = pattern(192, 192) / 255
     score = calculate_niqe(
@@ -85,6 +91,7 @@ def test_niqe_reference_features_with_identity_covariance():
 
 
 def test_nrqm_partial_dct_blocks():
+    """Test that block DCT handles partial blocks like MATLAB."""
     # block_dct.m with partial blocks on both axes and a two-pixel border.
     x = pattern(19, 22) / 255
     expected = x.new_tensor(
@@ -94,6 +101,7 @@ def test_nrqm_partial_dct_blocks():
 
 
 def test_nrqm_gsm_features():
+    """Test that GSM features match the MATLAB reference values."""
     # global_gsm.m: marginal shapes, cross-scale shapes and signed correlations.
     x = pattern(96, 112)
     expected = x.new_tensor(
@@ -119,6 +127,7 @@ def test_nrqm_gsm_features():
 
 
 def test_aggd_zero_samples():
+    """Test that AGGD estimation handles zero samples like MATLAB."""
     block = torch.tensor([[[[-2.0, 0.0, 1.0, 1.0]]]], dtype=torch.double)
     _, _, live_right = estimate_aggd_param(block, return_sigma=True, include_zero=False)
     _, _, matlab_right = estimate_aggd_param(block, return_sigma=True)
@@ -127,6 +136,7 @@ def test_aggd_zero_samples():
 
 
 def test_vsi_matlab_even_kernel():
+    """Test that VSI matches MATLAB on an even-sized SDSP kernel."""
     # I19 is sensitive to both the SDSP resize and the 2x2 averaging origin.
     root = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
 

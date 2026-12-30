@@ -14,7 +14,18 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 @ARCH_REGISTRY.register()
 class MDSI(nn.Module):
+    """Compute the Mean Deviation Similarity Index (MDSI)."""
+
     def forward(self, x, y):
+        """Compute MDSI scores for distorted and reference image batches.
+
+        Args:
+            x (torch.Tensor): Distorted images shaped ``(N, C, H, W)``.
+            y (torch.Tensor): Reference images with the same shape.
+
+        Returns:
+            torch.Tensor: MDSI scores, one per image in the batch.
+        """
         images = average_subsample(torch.cat([y, x]) * 255)
         if images.size(1) == 1:
             images = images.expand(-1, 3, -1, -1)

@@ -1,3 +1,5 @@
+"""Command-line option parsing and YAML configuration helpers."""
+
 import argparse
 import random
 import torch
@@ -35,14 +37,14 @@ def ordered_yaml():
 
 
 def dict2str(opt, indent_level=1):
-    """dict to string for printing options.
+    """Convert an option dictionary to a printable string.
 
     Args:
         opt (dict): Option dict.
         indent_level (int): Indent level. Default: 1.
 
-    Return:
-        (str): Option string for printing.
+    Returns:
+        str: Option string for printing.
     """
     msg = '\n'
     for k, v in opt.items():
@@ -80,6 +82,12 @@ def _postprocess_yml_value(value):
 
 
 def make_paths(opt, root_path):
+    """Fill experiment output paths in ``opt`` from its name and root path.
+
+    Args:
+        opt (dict): Options dictionary updated in place.
+        root_path (str): Project root path.
+    """
     if opt['is_train']:
         experiments_root = osp.join(root_path, 'experiments', opt['name'])
         opt['path']['experiments_root'] = experiments_root
@@ -102,6 +110,16 @@ def make_paths(opt, root_path):
 
 
 def parse_options(root_path, is_train=True):
+    """Parse command-line arguments and the YAML option file.
+
+    Args:
+        root_path (str): Project root path written into option paths.
+        is_train (bool): Whether options are for training rather than testing.
+
+    Returns:
+        tuple[dict, argparse.Namespace]: Parsed options and command-line
+        arguments.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument(
         '-opt', type=str, required=True, help='Path to option YAML file.'
@@ -194,6 +212,12 @@ def parse_options(root_path, is_train=True):
 
 @master_only
 def copy_opt_file(opt_file, experiments_root):
+    """Copy the option YAML file to the experiment root with a header.
+
+    Args:
+        opt_file (str): Path to the option file.
+        experiments_root (str): Destination experiment directory.
+    """
     # copy the yml file to the experiment root
     import sys
     import time

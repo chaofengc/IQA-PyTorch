@@ -1,3 +1,5 @@
+"""PieAPP model for pairwise preference training."""
+
 from collections import OrderedDict
 import torch
 from pyiqa.metrics.correlation_coefficient import calculate_rmse
@@ -10,6 +12,11 @@ class PieAPPModel(GeneralIQAModel):
     """General module to train an IQA network."""
 
     def feed_data(self, data):
+        """Load image, reference, and label data for training or testing.
+
+        Args:
+            data (dict): Batch containing image, reference, and label data.
+        """
         is_test = 'img' in data.keys()
 
         if 'use_ref' in self.opt['train']:
@@ -32,6 +39,11 @@ class PieAPPModel(GeneralIQAModel):
             # exit()
 
     def optimize_parameters(self, current_iter):
+        """Run one optimization step on a pairwise preference batch.
+
+        Args:
+            current_iter (int): Current training iteration.
+        """
         self.optimizer.zero_grad()
 
         score_A = self.net(self.img_A_input, self.img_ref_input)

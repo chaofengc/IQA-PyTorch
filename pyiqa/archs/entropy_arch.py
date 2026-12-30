@@ -1,4 +1,5 @@
 r"""Entropy Metric for grayscale images.
+
 Entropy is a statistical measure of randomness that can be used to characterize the texture of the input image.
 
 Created by: Chaofeng Chen (https://github.com/chaofengc)
@@ -27,7 +28,6 @@ def entropy(x, data_range=255.0, eps=1e-8, color_space='yiq'):
     Returns:
         torch.Tensor: Entropy values with shape ``(N,)``.
     """
-
     if x.shape[1] == 3:
         # Convert RGB image to gray scale and use Y-channel
         x = to_y_channel(x, data_range, color_space)

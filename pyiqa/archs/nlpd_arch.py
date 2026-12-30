@@ -1,4 +1,4 @@
-r"""NLPD Metric
+r"""NLPD metric.
 
 @article{laparra2016nlpd,
   title={Perceptual image quality assessment using a normalized Laplacian pyramid},
@@ -43,7 +43,8 @@ LAPLACIAN_FILTER = np.array(
 
 @ARCH_REGISTRY.register()
 class NLPD(nn.Module):
-    r"""Normalised Laplacian pyramid distance
+    r"""Normalised Laplacian pyramid distance metric.
+
     Args:
         - channels: Number of channel expected to calculate.
         - test_y_channel: Whether to evaluate on 8-bit grayscale images.
@@ -81,7 +82,7 @@ class NLPD(nn.Module):
         self.rep_one = nn.ReplicationPad2d(1)
 
     def DN_filters(self):
-        r"""Define parameters for the divisive normalization"""
+        r"""Define parameters for the divisive normalization."""
         sigmas = [0.0248, 0.0185, 0.0179, 0.0191, 0.0220, 0.2782]
         # The first scale has one additional tap two pixels from the center.
         first = torch.zeros(self.channels, 1, 5, 5)
@@ -150,7 +151,8 @@ class NLPD(nn.Module):
         return dn_filts, sigmas
 
     def pyramid(self, im):
-        r"""Compute Laplacian Pyramid
+        r"""Compute the Laplacian pyramid representation.
+
         Args:
             im: An input tensor. Shape :math:`(N, C, H, W)`.
         """
@@ -209,9 +211,11 @@ class NLPD(nn.Module):
 
     def nlpd(self, x1, x2):
         r"""Compute Normalised Laplacian pyramid distance for a batch of images.
+
         Args:
             x1: An input tensor. Shape :math:`(N, C, H, W)`.
             x2: A target tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Index of similarity between two images. Usually in [0, 1] interval.
         """
@@ -234,14 +238,14 @@ class NLPD(nn.Module):
         return score
 
     def forward(self, X, Y):
-        """Computation of NLPD metric.
+        """Compute the NLPD metric for a pair of image batches.
+
         Args:
             X: An input tensor. Shape :math:`(N, C, H, W)`.
             Y: A target tensor. Shape :math:`(N, C, H, W)`.
 
         Returns:
             Value of NLPD metric in [0, 1] range.
-
         """
         assert X.shape == Y.shape, (
             f'Input {X.shape} and reference images should have the same shape'

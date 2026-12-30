@@ -1,3 +1,5 @@
+"""Tests for metric loss weighting and reduction behavior."""
+
 import pytest
 import torch
 
@@ -6,6 +8,7 @@ import pyiqa
 
 @pytest.mark.parametrize('reduction', ['none', 'mean', 'sum'])
 def test_scalar_loss_weight_scales_scores_and_gradients(reduction):
+    """Test that a scalar loss weight scales scores and gradients."""
     target = torch.tensor([0.25, 0.5]).view(2, 1, 1, 1).requires_grad_()
     ref = torch.zeros_like(target)
     options = {'as_loss': True, 'loss_reduction': reduction, 'device': 'cpu'}
@@ -23,6 +26,7 @@ def test_scalar_loss_weight_scales_scores_and_gradients(reduction):
 
 @pytest.mark.parametrize('reduction', ['none', 'mean', 'sum'])
 def test_per_sample_psnr_weights(reduction):
+    """Test that per-sample weights are applied under each reduction."""
     target = torch.tensor([0.25, 0.5]).view(2, 1, 1, 1).requires_grad_()
     ref = torch.zeros_like(target)
     weights = torch.tensor([1.0, 3.0])
@@ -47,6 +51,7 @@ def test_per_sample_psnr_weights(reduction):
 
 
 def test_weighted_column_and_channel_means():
+    """Test that weighted reduction computes column and channel means."""
     from pyiqa.losses.loss_util import weight_reduce_loss
 
     scores = torch.tensor([[2.0], [6.0]])

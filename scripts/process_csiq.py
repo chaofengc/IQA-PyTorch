@@ -1,3 +1,5 @@
+"""Generate CSIQ dataset metadata and random split files."""
+
 import random
 import pickle
 import csv
@@ -5,6 +7,7 @@ import pandas as pd
 
 
 def get_meta_info():
+    """Create CSIQ metadata CSV from the DMOS label file."""
     label_file = './datasets/CSIQ/csiq_label.txt'
 
     name_dmos = [x.strip().split() for x in open(label_file).readlines()]
@@ -20,6 +23,11 @@ def get_meta_info():
 
 
 def get_random_splits(seed=123):
+    """Generate random reference-based train/validation splits for CSIQ.
+
+    Args:
+        seed (int): Random seed for split generation.
+    """
     random.seed(seed)
     meta_info_file = './datasets/meta_info/meta_info_CSIQDataset.csv'
     save_path = f'./datasets/meta_info/csiq_seed{seed}.pkl'

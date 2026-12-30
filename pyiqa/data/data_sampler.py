@@ -1,3 +1,5 @@
+"""Dataset samplers used for data loading."""
+
 import math
 import torch
 from torch.utils.data.sampler import Sampler
@@ -19,6 +21,16 @@ class EnlargedSampler(Sampler):
     """
 
     def __init__(self, dataset, num_replicas, rank, ratio=1, use_shuffle=True):
+        """Initialize the sampler.
+
+        Args:
+            dataset (torch.utils.data.Dataset): Dataset used for sampling.
+            num_replicas (int): Number of processes participating in training.
+            rank (int): Rank of the current process within ``num_replicas``.
+            ratio (int): Enlarging ratio. Default: 1.
+            use_shuffle (bool): Whether to shuffle indices deterministically
+                based on the epoch. Default: True.
+        """
         self.dataset = dataset
         self.num_replicas = num_replicas
         self.rank = rank
@@ -28,6 +40,7 @@ class EnlargedSampler(Sampler):
         self.use_shuffle = use_shuffle
 
     def __iter__(self):
+        """Return an iterator over the indices assigned to this process."""
         # deterministically shuffle based on epoch
         if self.use_shuffle:
             g = torch.Generator()
@@ -46,7 +59,13 @@ class EnlargedSampler(Sampler):
         return iter(indices)
 
     def __len__(self):
+        """Return the number of samples for this process."""
         return self.num_samples
 
     def set_epoch(self, epoch):
+        """Set the epoch used to seed the deterministic shuffle.
+
+        Args:
+            epoch (int): Current epoch number.
+        """
         self.epoch = epoch

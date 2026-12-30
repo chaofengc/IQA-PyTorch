@@ -72,6 +72,7 @@ class Transformer(nn.Module):
         normalize_before (bool): Whether to apply pre-normalization.
         return_intermediate_dec (bool): Legacy compatibility argument.
     """
+
     def __init__(
         self,
         d_model=256,
@@ -112,9 +113,7 @@ class Transformer(nn.Module):
         self.nhead = nhead
 
     def _reset_parameters(self):
-        """Perform the internal reset parameters operation used by transformer.
-
-        """
+        """Reset transformer parameters with Xavier uniform initialization."""
         for p in self.parameters():
             if p.dim() > 1:
                 nn.init.xavier_uniform_(p)
@@ -143,9 +142,8 @@ class Transformer(nn.Module):
 
 
 class TransformerEncoder(nn.Module):
-    """Transformer encoder that processes TReS image-patch features.
+    """Transformer encoder that processes TReS image-patch features."""
 
-    """
     def __init__(self, encoder_layer, num_layers, norm=None):
         """Initialize the transformer encoder and configure its layers, parameters, and optional pretrained state.
 
@@ -195,9 +193,8 @@ class TransformerEncoder(nn.Module):
 
 
 class TransformerEncoderLayer(nn.Module):
-    """Transformer encoder layer used to model interactions among TReS image patches.
+    """Transformer encoder layer for TReS image-patch interactions."""
 
-    """
     def __init__(
         self,
         d_model,
@@ -394,6 +391,7 @@ class PositionEmbeddingSine(nn.Module):
 
 class L2pooling(nn.Module):
     """L2 pooling with Hann-window smoothing."""
+
     def __init__(self, filter_size=5, stride=1, channels=None, pad_off=0):
         """Initialize the l2pooling and configure its layers, parameters, and optional pretrained state.
 
@@ -455,6 +453,7 @@ class TReS(nn.Module):
         >>> x = torch.rand(1, 3, 512, 512)
         >>> score = metric(x)
     """
+
     def __init__(
         self,
         network='resnet50',

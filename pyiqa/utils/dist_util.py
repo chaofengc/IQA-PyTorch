@@ -1,4 +1,6 @@
 # Modified from https://github.com/open-mmlab/mmcv/blob/master/mmcv/runner/dist_utils.py  # noqa: E501
+"""Distributed training utilities adapted from MMCV."""
+
 import functools
 import os
 import subprocess
@@ -8,6 +10,13 @@ import torch.multiprocessing as mp
 
 
 def init_dist(launcher, backend='nccl', **kwargs):
+    """Initialize the distributed process group for the given launcher.
+
+    Args:
+        launcher (str): Launcher type, either ``'pytorch'`` or ``'slurm'``.
+        backend (str): Backend for ``torch.distributed``.
+        **kwargs: Additional arguments passed to the launcher initializer.
+    """
     if mp.get_start_method(allow_none=True) is None:
         mp.set_start_method('spawn')
     if launcher == 'pytorch':
@@ -58,6 +67,12 @@ def _init_dist_slurm(backend, port=None):
 
 
 def get_dist_info():
+    """Return the current process rank and world size.
+
+    Returns:
+        tuple[int, int]: Rank and world size, defaulting to ``(0, 1)`` when
+        distributed training is not initialized.
+    """
     if dist.is_available():
         initialized = dist.is_initialized()
     else:
@@ -72,6 +87,14 @@ def get_dist_info():
 
 
 def master_only(func):
+    """Decorate a function to run only on the rank-zero process.
+
+    Args:
+        func (callable): Function to restrict.
+
+    Returns:
+        callable: Wrapped function that runs only on rank zero.
+    """
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         rank, _ = get_dist_info()

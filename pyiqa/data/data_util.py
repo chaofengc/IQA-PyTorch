@@ -1,3 +1,5 @@
+"""Utility functions for reading images and generating dataset paths."""
+
 import cv2
 import numpy as np
 import torch
@@ -41,8 +43,7 @@ def read_img_seq(path, require_mod_crop=False, scale=1, return_imgname=False):
 
 
 def generate_frame_indices(crt_idx, max_frame_num, num_frames, padding='reflection'):
-    """Generate an index list for reading `num_frames` frames from a sequence
-    of images.
+    """Generate frame indices for reading `num_frames` frames from a sequence.
 
     Args:
         crt_idx (int): Current center index.
@@ -266,7 +267,6 @@ def paths_from_folder(folder):
     Returns:
         list[str]: Returned path list.
     """
-
     paths = list(scandir(folder))
     paths = [osp.join(folder, path) for path in paths]
     return paths

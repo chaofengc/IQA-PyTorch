@@ -1,4 +1,4 @@
-r"""BRISQUE Metric
+r"""BRISQUE Metric.
 
 Created by: https://github.com/photosynthesis-team/piq/blob/master/piq/brisque.py
 
@@ -99,8 +99,7 @@ def brisque(
 def natural_scene_statistics(
     luma: torch.Tensor, kernel_size: int = 7, sigma: float = 7.0 / 6
 ) -> torch.Tensor:
-    """
-    Compute natural scene statistics (NSS) features for a given luminance image.
+    """Compute natural scene statistics (NSS) features for a given luminance image.
 
     Args:
         luma (torch.Tensor): Luminance image tensor.
@@ -145,8 +144,7 @@ def _libsvm_features(features: torch.Tensor) -> torch.Tensor:
 
 
 def scale_features(features: torch.Tensor) -> torch.Tensor:
-    """
-    Scale features to the range [-1, 1] based on predefined feature ranges.
+    """Scale features to the range [-1, 1] based on predefined feature ranges.
 
     Args:
         features (torch.Tensor): Input features.
@@ -211,8 +209,7 @@ def scale_features(features: torch.Tensor) -> torch.Tensor:
 def rbf_kernel(
     features: torch.Tensor, sv: torch.Tensor, gamma: float = 0.05
 ) -> torch.Tensor:
-    """
-    Compute the Radial Basis Function (RBF) kernel between features and support vectors.
+    """Compute the Radial Basis Function (RBF) kernel between features and support vectors.
 
     Args:
         features (torch.Tensor): Input features.
@@ -324,7 +321,7 @@ class BRISQUE(torch.nn.Module):
         self.version = version
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        r"""Computation of BRISQUE score as a loss function.
+        r"""Compute BRISQUE score as a loss function.
 
         Args:
             x (torch.Tensor): An input tensor with (N, C, H, W) shape. RGB channel order for colour images.

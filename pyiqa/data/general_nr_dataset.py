@@ -1,3 +1,5 @@
+"""General no-reference dataset with a meta info file."""
+
 from PIL import Image
 from os import path as osp
 
@@ -13,6 +15,11 @@ class GeneralNRDataset(BaseIQADataset):
     """General No Reference dataset with meta info file."""
 
     def init_path_mos(self, opt):
+        """Initialize image path and MOS pairs from the meta info file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         super().init_path_mos(opt)
 
         target_img_folder = opt['dataroot_target']
@@ -24,6 +31,14 @@ class GeneralNRDataset(BaseIQADataset):
             self.paths_mos.append([img_path, mos_label])
 
     def __getitem__(self, index):
+        """Return the image tensor and MOS label for one sample.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with image tensor, MOS label tensor, and image path.
+        """
         img_path = self.paths_mos[index][0]
         mos_label = float(self.paths_mos[index][1])
         img_pil = Image.open(img_path).convert('RGB')

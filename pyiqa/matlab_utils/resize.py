@@ -64,8 +64,15 @@ def gaussian_contribution(x: torch.Tensor, sigma: float = 2.0) -> torch.Tensor:
 def discrete_kernel(
     kernel: str, scale: float, antialiasing: bool = True
 ) -> torch.Tensor:
-    """
-    For downsampling with integer scale only.
+    """Create a discrete resampling kernel for integer-scale downsampling.
+
+    Args:
+        kernel (str): Kernel name; only ``'cubic'`` is supported.
+        scale (float): Downsampling scale factor.
+        antialiasing (bool): Widen the kernel when downsampling. Default: True.
+
+    Returns:
+        torch.Tensor: Two-dimensional normalized kernel.
     """
     downsampling_factor = int(1 / scale)
     if kernel == 'cubic':
@@ -96,8 +103,8 @@ def discrete_kernel(
 def reflect_padding(
     x: torch.Tensor, dim: int, pad_pre: int, pad_post: int
 ) -> torch.Tensor:
-    """
-    Apply reflect padding to the given Tensor.
+    """Apply reflect padding to the given tensor.
+
     Note that it is slightly different from the PyTorch functional.pad,
     where boundary elements are used only once.
     Instead, we follow the MATLAB implementation
@@ -105,6 +112,15 @@ def reflect_padding(
     For example,
     [a, b, c, d] would become [b, a, b, c, d, c] with the PyTorch implementation,
     while our implementation yields [a, a, b, c, d, d].
+
+    Args:
+        x (torch.Tensor): Input tensor of shape ``(B, C, H, W)``.
+        dim (int): Spatial dimension to pad (height ``-2``/``2`` or width otherwise).
+        pad_pre (int): Number of elements to pad before the dimension.
+        pad_post (int): Number of elements to pad after the dimension.
+
+    Returns:
+        torch.Tensor: Padded tensor.
     """
     b, c, h, w = x.size()
     if dim == 2 or dim == -2:
@@ -284,6 +300,8 @@ def resize_1d(
         sigma (float): Standard deviation for a Gaussian kernel.
         padding_type (str): Boundary extension mode; currently ``'reflect'``.
         antialiasing (bool): Widen the filter when downsampling.
+        matlab_coordinates (bool): Use MATLAB pixel-center coordinates instead of
+            half-pixel centers. Default: False.
 
     Returns:
         torch.Tensor: Resampled tensor with ``size`` elements along ``dim``.

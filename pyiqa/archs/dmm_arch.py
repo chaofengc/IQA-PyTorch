@@ -1,4 +1,4 @@
-r"""Debiased Mapping for Full-Reference Image Quality Assessment
+r"""Debiased Mapping for Full-Reference Image Quality Assessment.
 
 @article{chen2025debiased,
   title={Debiased mapping for full-reference image quality assessment},
@@ -128,9 +128,8 @@ class FeaturesExtractor(nn.Module):
 
 
 class L2Pool2d(torch.nn.Module):
-    r"""Applies L2 pooling with Hann window of size 3x3
-    Args:
-        x: Tensor with shape (N, C, H, W)"""
+    """Apply L2 pooling using a normalized 3x3 Hann window."""
+
     EPS = 1e-12
     def __init__(self, kernel_size: int = 3, stride: int = 2, padding=1) -> None:
         """Configure the window size, stride, and convolution padding.
@@ -161,9 +160,13 @@ class L2Pool2d(torch.nn.Module):
         return (out + self.EPS).sqrt()
 
     def _hann_filter(self, kernel_size: int) -> torch.Tensor:
-        r"""Creates  Hann kernel
+        """Create a normalized 2D Hann kernel.
+
+        Args:
+            kernel_size (int): Side length of the square kernel.
+
         Returns:
-            kernel: Tensor with shape (1, kernel_size, kernel_size)
+            torch.Tensor: Kernel with shape (1, kernel_size, kernel_size).
         """
         window = torch.hann_window(kernel_size + 2, periodic=False)[1:-1]
         kernel = window[:, None] * window[None, :]

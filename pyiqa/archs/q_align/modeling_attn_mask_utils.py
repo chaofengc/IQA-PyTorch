@@ -19,14 +19,16 @@ import torch
 
 
 class AttentionMaskConverter:
-    """
-    A utility attention mask class that allows one to:
+    """Utility attention mask class that can create and convert attention masks.
+
+    It allows one to:
         - Create a causal 4d mask
         - Create a causal 4d mask with slided window
         - Convert a 2d attention mask (batch_size, query_length) to a 4d attention mask (batch_size, 1, query_length,
           key_value_length) that can be multiplied with attention scores
 
-    Parameters:
+    Parameters
+    ----------
         is_causal (`bool`):
             Whether the attention mask should be a uni-directional (causal) or bi-directional mask.
 
@@ -42,7 +44,8 @@ class AttentionMaskConverter:
             sliding_window: Optional positive attention-window width; currently supported for causal masks.
 
         Returns:
-            None; initializes module state and parameters."""
+            None; initializes module state and parameters.
+        """
         self.is_causal = is_causal
         self.sliding_window = sliding_window
 
@@ -59,9 +62,10 @@ class AttentionMaskConverter:
         dtype: torch.dtype = torch.float32,
         device: Union[torch.device, "str"] = "cpu",
     ) -> torch.Tensor:
-        """
-        Creates a causal 4D mask of (bsz, head_dim=1, query_length, key_value_length) shape and adds large negative
-        bias to upper right hand triangular matrix (causal mask).
+        """Create a causal 4D mask with a large negative bias on future positions.
+
+        The mask has shape `(bsz, head_dim=1, query_length, key_value_length)` and adds a large negative bias to the
+        upper right hand triangular matrix (causal mask).
         """
         if not self.is_causal:
             raise ValueError(f"Please use `to_causal_4d` only if {self.__class__} has `is_causal` set to True.")
@@ -91,10 +95,10 @@ class AttentionMaskConverter:
         key_value_length: Optional[int] = None,
         dtype: torch.dtype = torch.float32,
     ) -> torch.Tensor:
-        """
-        Converts 2D attention mask to 4D attention mask by expanding mask to (bsz, head_dim=1, query_length,
-        key_value_length) shape and by adding a large negative bias to not-attended positions. If attention_mask is
-        causal, a causal mask will be added.
+        """Convert a 2D attention mask to a 4D attention mask.
+
+        The mask is expanded to `(bsz, head_dim=1, query_length, key_value_length)` shape and a large negative bias
+        is added to not-attended positions. If attention_mask is causal, a causal mask will be added.
         """
         input_shape = (attention_mask_2d.shape[0], query_length)
 
@@ -134,9 +138,7 @@ class AttentionMaskConverter:
         past_key_values_length: int = 0,
         sliding_window: Optional[int] = None,
     ):
-        """
-        Make causal mask used for bi-directional self-attention.
-        """
+        """Make causal mask used for bi-directional self-attention."""
         bsz, tgt_len = input_ids_shape
         mask = torch.full((tgt_len, tgt_len), torch.finfo(dtype).min, device=device)
         mask_cond = torch.arange(mask.size(-1), device=device)
@@ -158,8 +160,9 @@ class AttentionMaskConverter:
 
     @staticmethod
     def _expand_mask(mask: torch.Tensor, dtype: torch.dtype, tgt_len: Optional[int] = None):
-        """
-        Expands attention_mask from `[bsz, seq_len]` to `[bsz, 1, tgt_seq_len, src_seq_len]`.
+        """Expand a 2D attention mask to a broadcastable 4D mask.
+
+        Expands `[bsz, seq_len]` to `[bsz, 1, tgt_seq_len, src_seq_len]`.
         """
         bsz, src_len = mask.size()
         tgt_len = tgt_len if tgt_len is not None else src_len
@@ -188,9 +191,9 @@ def _prepare_4d_causal_attention_mask(
     past_key_values_length: int,
     sliding_window: Optional[int] = None,
 ):
-    """
-    Creates a causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)` from a 2D mask of shape
-    `(batch_size, key_value_length)`
+    """Create a causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)`.
+
+    The mask is built from a 2D mask of shape `(batch_size, key_value_length)`.
 
     Args:
         attention_mask (`torch.Tensor` or `None`):
@@ -222,9 +225,9 @@ def _prepare_4d_causal_attention_mask(
 
 
 def _prepare_4d_attention_mask(mask: torch.Tensor, dtype: torch.dtype, tgt_len: Optional[int] = None):
-    """
-    Creates a non-causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)` from a 2D mask of shape
-    `(batch_size, key_value_length)`
+    """Create a non-causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)`.
+
+    The mask is built from a 2D mask of shape `(batch_size, key_value_length)`.
 
     Args:
         mask (`torch.Tensor` or `None`):
@@ -244,8 +247,7 @@ def _create_4d_causal_attention_mask(
     past_key_values_length: int = 0,
     sliding_window: Optional[int] = None,
 ):
-    """
-    Creates a causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)`
+    """Create a causal 4D mask of shape `(batch_size, 1, query_length, key_value_length)`.
 
     Args:
         input_shape (`tuple(int)` or `list(int)` or `torch.Size`):
@@ -254,6 +256,8 @@ def _create_4d_causal_attention_mask(
             The torch dtype the created mask shall have.
         device (`int`):
             The torch device the created mask shall have.
+        past_key_values_length (`int`, *optional*):
+            The length of the key value cache.
         sliding_window (`int`, *optional*):
             If the model uses windowed attention, a sliding window should be passed.
     """
@@ -275,8 +279,7 @@ def _prepare_4d_causal_attention_mask_for_sdpa(
     past_key_values_length: int,
     sliding_window: Optional[int] = None,
 ):
-    """
-    Prepares the correct `attn_mask` argument to be used by `torch.nn.functional.scaled_dot_product_attention`.
+    """Prepare the correct `attn_mask` argument for `scaled_dot_product_attention`.
 
     In case no token is masked in the `attention_mask` argument, we simply set it to `None` for the cases `query_length == 1` and
     `key_value_length == query_length`, and rely instead on SDPA `is_causal` argument to use causal/non-causal masks,

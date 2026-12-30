@@ -1,4 +1,4 @@
-r"""Peak signal-to-noise ratio (PSNR) Metric
+r"""Peak signal-to-noise ratio (PSNR) metric.
 
 Created by: https://github.com/photosynthesis-team/piq
 
@@ -19,18 +19,21 @@ from pyiqa.utils.color_util import to_y_channel
 
 def psnr(x, y, test_y_channel=False, data_range=1.0, eps=1e-8, color_space='yiq'):
     r"""Compute Peak Signal-to-Noise Ratio for a batch of images.
+
     Supports both greyscale and color images with RGB channel order.
+
     Args:
-        - x: An input tensor. Shape :math:`(N, C, H, W)`.
-        - y: A target tensor. Shape :math:`(N, C, H, W)`.
-        - test_y_channel (Boolean): Convert RGB image to YCbCr format and computes PSNR
-        only on luminance channel if `True`. Compute on all 3 channels otherwise.
-        - data_range: Maximum value range of images (default 1.0).
+        x: An input tensor. Shape :math:`(N, C, H, W)`.
+        y: A target tensor. Shape :math:`(N, C, H, W)`.
+        test_y_channel (bool): Convert RGB images to YCbCr and compute PSNR only on
+            the luminance channel if ``True``. Compute on all 3 channels otherwise.
+        data_range (float): Maximum value range of images.
+        eps (float): Small constant added to the MSE for numerical stability.
+        color_space (str): Color space used when converting to the Y channel.
 
     Returns:
-        PSNR Index of similarity between two images.
+        torch.Tensor: PSNR values for each image pair.
     """
-
     if (x.shape[1] == 3) and test_y_channel:
         # Convert RGB image to YCbCr and use Y-channel
         x = to_y_channel(x, data_range, color_space)
@@ -44,7 +47,8 @@ def psnr(x, y, test_y_channel=False, data_range=1.0, eps=1e-8, color_space='yiq'
 
 @ARCH_REGISTRY.register()
 class PSNR(nn.Module):
-    r"""
+    r"""Compute PSNR between distorted and reference images.
+
     Args:
         - X, Y (torch.Tensor): distorted image and reference image tensor with shape (B, 3, H, W)
         - test_y_channel (Boolean): Convert RGB image to YCbCr format and computes PSNR

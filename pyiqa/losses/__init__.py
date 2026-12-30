@@ -1,3 +1,5 @@
+"""Loss functions and builders for IQA training."""
+
 from copy import deepcopy
 
 from pyiqa.utils import get_root_logger

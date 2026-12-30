@@ -1,4 +1,4 @@
-r"""CLIP-IQA metric, proposed by
+r"""CLIP-IQA no-reference image quality metric.
 
 Exploring CLIP for Assessing the Look and Feel of Images.
 Jianyi Wang, Kelvin C.K. Chan, Chen Change Loy.
@@ -28,8 +28,7 @@ default_model_urls = {
 
 
 class PromptLearner(nn.Module):
-    """
-    PromptLearner class for learning prompts for CLIP-IQA.
+    """PromptLearner class for learning prompts for CLIP-IQA.
 
     Disclaimer:
         This implementation follows exactly the official codes in: https://github.com/IceClear/CLIP-IQA.
@@ -40,8 +39,7 @@ class PromptLearner(nn.Module):
     """
 
     def __init__(self, clip_model, n_ctx=16) -> None:
-        """
-        Initialize the PromptLearner.
+        """Initialize the PromptLearner.
 
         Args:
             clip_model (nn.Module): The CLIP model.
@@ -73,8 +71,7 @@ class PromptLearner(nn.Module):
         )  # CLS, EOS
 
     def get_prompts_with_middle_class(self):
-        """
-        Get prompts with the original text embedding inserted in the middle.
+        """Get prompts with the original text embedding inserted in the middle.
 
         Returns:
             torch.Tensor: The generated prompts.
@@ -107,8 +104,7 @@ class PromptLearner(nn.Module):
         return prompts
 
     def forward(self, clip_model):
-        """
-        Forward pass for the PromptLearner.
+        """Forward pass for the PromptLearner.
 
         Args:
             clip_model (nn.Module): The CLIP model.
@@ -135,8 +131,7 @@ class PromptLearner(nn.Module):
 
 @ARCH_REGISTRY.register()
 class CLIPIQA(nn.Module):
-    """
-    CLIPIQA metric class.
+    """CLIPIQA metric class.
 
     Args:
         model_type (str): The type of the model. Default is 'clipiqa'.
@@ -204,8 +199,7 @@ class CLIPIQA(nn.Module):
                 raise ValueError(f'No pretrained model for {model_type}')
 
     def forward(self, x):
-        """
-        Forward pass for the CLIPIQA model.
+        """Forward pass for the CLIPIQA model.
 
         Args:
             x (torch.Tensor): Input tensor with shape (N, C, H, W).

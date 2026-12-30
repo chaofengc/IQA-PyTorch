@@ -1,4 +1,4 @@
-r"""LAR-IQA metric introduced in
+r"""LAR-IQA metric.
 
 @inproceedings{avanaki2024lar,
   title={LAR-IQA: A Lightweight, Accurate, and Robust No-Reference Image Quality
@@ -62,6 +62,14 @@ class KANLinear(nn.Module):
         grid_size: int = 5,
         spline_order: int = 3,
     ) -> None:
+        """Initialize the base linear term and the per-edge B-spline parameters.
+
+        Args:
+            in_features (int): Number of input features.
+            out_features (int): Number of output features.
+            grid_size (int): Number of spline intervals on ``[-1, 1]``.
+            spline_order (int): Order of the B-splines.
+        """
         super().__init__()
         self.spline_order = spline_order
 
@@ -104,6 +112,11 @@ class KAN(nn.Module):
     """Stack of :class:`KANLinear` layers with the given feature sizes."""
 
     def __init__(self, layers_hidden: list) -> None:
+        """Build one ``KANLinear`` layer between consecutive feature sizes.
+
+        Args:
+            layers_hidden (list[int]): Feature size of each layer, including input and output.
+        """
         super().__init__()
         self.layers = nn.ModuleList(
             KANLinear(i, o) for i, o in zip(layers_hidden, layers_hidden[1:])
@@ -137,6 +150,17 @@ class LARIQA(nn.Module):
         pretrained: bool = True,
         pretrained_model_path: str = None,
     ) -> None:
+        """Build the two MobileNetV3 branches and the quality head.
+
+        Args:
+            head (str): Quality head and matching checkpoint, ``'kan'`` or ``'mlp'``.
+            authentic_size (int): Square side length the authentic branch input is
+                resized to.
+            synthetic_size (int): Side length of the synthetic branch center crop.
+            pretrained (bool): Whether to load the LAR-IQA checkpoint.
+            pretrained_model_path (str, optional): Local path or URL overriding the
+                default checkpoint.
+        """
         super().__init__()
         if head not in default_model_urls:
             raise ValueError(

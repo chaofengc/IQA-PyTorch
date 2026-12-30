@@ -1,3 +1,5 @@
+"""Image reading, writing, and conversion utilities."""
+
 import cv2
 import math
 import numpy as np
@@ -11,6 +13,14 @@ import torchvision.transforms.functional as TF
 
 
 def is_image_file(filename):
+    """Return whether a filename has a registered image extension.
+
+    Args:
+        filename (str): File name or path to check.
+
+    Returns:
+        bool: Whether the extension is registered with PIL.
+    """
     return any(
         filename.lower().endswith(extension)
         for extension in Image.registered_extensions()
@@ -66,7 +76,7 @@ def image_paths(target, ref=None):
 
 
 def imread2pil(img_source, rgb=False):
-    """Read image to tensor.
+    """Read an image source into a PIL image.
 
     Args:
         img_source (str, bytes, or PIL.Image): image filepath string, image contents as a bytearray or a PIL Image instance

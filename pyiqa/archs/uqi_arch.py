@@ -1,4 +1,8 @@
-"""Universal quality index. https://ece.uwaterloo.ca/~z70wang/research/quality_index/img_qi.m"""
+"""Universal quality index (UQI) metric.
+
+Refer to:
+    https://ece.uwaterloo.ca/~z70wang/research/quality_index/img_qi.m
+"""
 
 import torch
 import torch.nn.functional as F
@@ -10,11 +14,31 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 @ARCH_REGISTRY.register()
 class UQI(nn.Module):
+    """Compute the Universal Quality Index between distorted and reference images.
+
+    Args:
+        block_size (int): Size of the sliding block for local statistics. Default: 8.
+    """
+
     def __init__(self, block_size=8):
+        """Initialize the UQI metric.
+
+        Args:
+            block_size (int): Size of the sliding block for local statistics.
+        """
         super().__init__()
         self.block_size = block_size
 
     def forward(self, x, y):
+        """Compute the UQI score between distorted and reference images.
+
+        Args:
+            x (torch.Tensor): Distorted image tensor with shape (N, C, H, W).
+            y (torch.Tensor): Reference image tensor with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: UQI scores for each image pair.
+        """
         a, b = matlab_gray(torch.cat([x, y])).chunk(2)
         if min(x.shape[-2:]) < self.block_size:
             raise ValueError('UQI block exceeds image dimensions.')

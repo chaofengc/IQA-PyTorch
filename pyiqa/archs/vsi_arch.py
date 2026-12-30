@@ -55,6 +55,7 @@ def vsi(
     sigma_c: float = 0.001,
 ) -> torch.Tensor:
     r"""Compute Visual Saliency-induced Index for a batch of images.
+
     Args:
         x: An input tensor. Shape :math:`(N, C, H, W)`.
         y: A target tensor. Shape :math:`(N, C, H, W)`.
@@ -155,8 +156,10 @@ def sdsp(
     sigma_d: float = 145.0,
     sigma_c: float = 0.001,
 ) -> torch.Tensor:
-    r"""SDSP algorithm for salient region detection from a given image.
+    r"""Compute the SDSP saliency map for a given image.
+
     Supports only colour images with RGB channel order.
+
     Args:
         x: Tensor. Shape :math:`(N, 3, H, W)`.
         data_range: Maximum value range of images (usually 1.0 or 255).
@@ -211,7 +214,8 @@ def sdsp(
 
 
 def _log_gabor(size: Tuple[int, int], omega_0: float, sigma_f: float) -> torch.Tensor:
-    r"""Creates log Gabor filter
+    r"""Create a log-Gabor filter.
+
     Args:
         size: size of the requires log Gabor filter
         omega_0: center frequency of the filter
@@ -236,8 +240,8 @@ def _log_gabor(size: Tuple[int, int], omega_0: float, sigma_f: float) -> torch.T
 
 @ARCH_REGISTRY.register()
 class VSI(nn.Module):
-    r"""Creates a criterion that measures Visual Saliency-induced Index error between
-    each element in the input and target.
+    r"""Compute the Visual Saliency-induced Index between distorted and reference images.
+
     Args:
         data_range: Maximum value range of images (usually 1.0 or 255).
         c1: coefficient to calculate saliency component of VSI
@@ -303,16 +307,18 @@ class VSI(nn.Module):
         )
 
     def forward(self, x, y):
-        r"""Computation of VSI as a loss function.
+        r"""Compute VSI as a loss function.
+
         Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
             y: A target tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Value of VSI loss to be minimized in [0, 1] range.
+
         Note:
             Both inputs are supposed to have RGB channels order in accordance with the original approach.
             Nevertheless, the method supports greyscale images, which they are converted to RGB by copying the grey
             channel 3 times.
         """
-
         return self.vsi(x=x, y=y)

@@ -1,3 +1,5 @@
+"""TensorFlow-compatible padding utilities."""
+
 import math
 import collections.abc
 from itertools import repeat
@@ -27,8 +29,16 @@ to_ntuple = _ntuple
 
 
 def symm_pad(im: torch.Tensor, padding: Tuple[int, int, int, int]):
-    """Symmetric padding same as tensorflow.
+    """Apply symmetric padding compatible with TensorFlow.
+
     Ref: https://discuss.pytorch.org/t/symmetric-padding/19866/3
+
+    Args:
+        im (torch.Tensor): Input tensor of shape ``(..., H, W)``.
+        padding (tuple[int, int, int, int]): Padding as ``(left, right, top, bottom)``.
+
+    Returns:
+        torch.Tensor: Padded tensor.
     """
     h, w = im.shape[-2:]
     left, right, top, bottom = padding
@@ -37,8 +47,19 @@ def symm_pad(im: torch.Tensor, padding: Tuple[int, int, int, int]):
     y_idx = np.arange(-top, h + bottom)
 
     def reflect(x, minx, maxx):
-        """Reflects an array around two points making a triangular waveform that ramps up
-        and down,  allowing for pad lengths greater than the input length"""
+        """Reflect an array around two points to form a triangular waveform.
+
+        This ramps up and down, allowing pad lengths greater than the input
+        length.
+
+        Args:
+            x (numpy.ndarray): Input coordinates to reflect.
+            minx (float): Lower reflection bound.
+            maxx (float): Upper reflection bound.
+
+        Returns:
+            numpy.ndarray: Reflected coordinates.
+        """
         rng = maxx - minx
         double_rng = 2 * rng
         mod = np.fmod(x - minx, double_rng)
@@ -52,6 +73,18 @@ def symm_pad(im: torch.Tensor, padding: Tuple[int, int, int, int]):
 
 
 def exact_padding_2d(x, kernel, stride=1, dilation=1, mode='same'):
+    """Pad a 4D tensor so convolutions match TensorFlow ``'same'`` output sizes.
+
+    Args:
+        x (torch.Tensor): Input tensor of shape ``(b, c, h, w)``.
+        kernel (int or tuple): Kernel size.
+        stride (int or tuple): Stride size.
+        dilation (int or tuple): Dilation size. Default: 1.
+        mode (str): Padding mode ('same', 'symmetric', 'replicate', 'circular'). Default: 'same'.
+
+    Returns:
+        torch.Tensor: Padded tensor.
+    """
     assert len(x.shape) == 4, f'Only support 4D tensor input, but got {x.shape}'
     kernel = to_2tuple(kernel)
     stride = to_2tuple(stride)
@@ -78,18 +111,24 @@ def exact_padding_2d(x, kernel, stride=1, dilation=1, mode='same'):
 
 
 class ExactPadding2d(nn.Module):
-    r"""This function calculate exact padding values for 4D tensor inputs,
-    and support the same padding mode as tensorflow.
+    r"""Apply exact padding for 4D tensor inputs with TensorFlow-like modes.
 
     Args:
         kernel (int or tuple): kernel size.
         stride (int or tuple): stride size.
         dilation (int or tuple): dilation size, default with 1.
-        mode (srt): padding mode can be ('same', 'symmetric', 'replicate', 'circular')
-
+        mode (str): padding mode can be ('same', 'symmetric', 'replicate', 'circular')
     """
 
     def __init__(self, kernel, stride=1, dilation=1, mode='same'):
+        """Initialize the exact padding module.
+
+        Args:
+            kernel (int or tuple): Kernel size.
+            stride (int or tuple): Stride size.
+            dilation (int or tuple): Dilation size. Default: 1.
+            mode (str): Padding mode ('same', 'symmetric', 'replicate', 'circular'). Default: 'same'.
+        """
         super().__init__()
         self.kernel = to_2tuple(kernel)
         self.stride = to_2tuple(stride)
@@ -97,6 +136,14 @@ class ExactPadding2d(nn.Module):
         self.mode = mode
 
     def forward(self, x):
+        """Pad the input tensor according to the configured settings.
+
+        Args:
+            x (torch.Tensor): Input tensor of shape ``(b, c, h, w)``.
+
+        Returns:
+            torch.Tensor: Padded tensor, or ``x`` unchanged if mode is ``None``.
+        """
         if self.mode is None:
             return x
         else:

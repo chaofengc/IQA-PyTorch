@@ -1,3 +1,5 @@
+"""Callable inference wrapper for configured image quality assessment metrics."""
+
 import torch
 
 from collections import OrderedDict
