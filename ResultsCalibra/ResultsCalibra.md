@@ -6,7 +6,9 @@ PyIQA checks metric implementations against independent reference scores on **ni
 
 Each image column identifies a matching file in [ref_dir](./ref_dir/) and [dist_dir](./dist_dir/). In the summary, the metric name identifies the reference row and `(ours)` identifies the PyIQA row. A blank cell means no score is available. A zero is a measured value.
 
-The [reference CSV](./results_official.csv) covers 30 metrics on the five TID2013 pairs and 22 on all four generated pairs. All 19 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. The other three metrics with full coverage are CKDN, DISTS and LPIPS. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
+`Mean` averages all available image scores in the row. `MAE` gives the mean absolute error on each `(ours)` row using only images with both a reference and a PyIQA score. Both columns use the displayed four-decimal scores and round the result to five decimals.
+
+The [reference CSV](./results_official.csv) covers 29 metrics on the five TID2013 pairs and 21 on all four generated pairs. All 19 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. DISTS and LPIPS also have scores for all nine pairs. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
 
 ### Selected results across all nine pairs
 

@@ -57,11 +57,6 @@ On the CPU calibration run, all resized samples and first-scale opponent channel
 
 ## Other references
 
-The following packages supplied independent scores for the generated images. For CKDN, the original paper uses degraded images as references.
-
-| Metrics | Source and evaluation details |
-| --- | --- |
-| LPIPS and DISTS | Authors' Python packages `lpips==0.1.4` (AlexNet v0.1, normalized RGB) and `DISTS-pytorch==0.1` with released weights. |
-| CKDN | [Authors' network](https://github.com/researchmm/CKDN/blob/5ea10a487c3cc31d296d10bf847a56d67693c275/ckdn.py) with the released checkpoint, first output, bicubic and nearest tensor resizing to short side 329, 288 × 288 center crop and ImageNet normalization. |
+The LPIPS and DISTS reference scores for the generated images come from the authors' Python packages with released weights. LPIPS used `lpips==0.1.4` with AlexNet v0.1 and normalized RGB inputs. DISTS used `DISTS-pytorch==0.1`.
 
 Blank reference cells have no verified independent run. Never copy a PyIQA measurement into a reference cell.

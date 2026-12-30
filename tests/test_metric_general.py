@@ -28,6 +28,27 @@ def metrics_with_official_results():
     )
 
 
+def calibration_summary(scores):
+    """Compute statistics from the displayed image scores, skipping missing pairs."""
+    references = scores.loc[~scores.index.str.endswith('(ours)')]
+    references = references.rename(index=lambda name: name + '(ours)')
+    errors = (scores - references).abs()
+    return scores.assign(
+        Mean=scores.mean(axis=1).round(5),
+        MAE=errors.mean(axis=1).round(5),
+    )
+
+
+def test_calibration_summary_partial_reference():
+    scores = pd.DataFrame(
+        [[1.0, 3.0, None], [1.1, 2.9, 8.0]], index=['metric', 'metric(ours)']
+    )
+    summary = calibration_summary(scores)
+    assert summary['Mean'].tolist() == [2.0, 4.0]
+    assert pd.isna(summary.loc['metric', 'MAE'])
+    assert summary.loc['metric(ours)', 'MAE'] == 0.1
+
+
 @pytest.fixture(scope='module')
 def calibration_batches():
     """Group matching pairs by shape and keep their CSV column names."""
@@ -149,11 +170,13 @@ def test_match_official_with_given_cases(calibration_batches, metric_name, devic
         measured.update(zip(names, scores.tolist()))
 
     actual = pd.Series(measured).loc[official.index]
-    summary = pd.read_csv(CALBR_SUMMARY_FILE, index_col='Method')
-    assert summary.columns.equals(official.index)
-    summary.loc[metric_name] = official.round(4)
-    summary.loc[metric_name + '(ours)'] = actual.round(4)
-    summary.sort_index().to_csv(CALBR_SUMMARY_FILE)
+    scores = pd.read_csv(CALBR_SUMMARY_FILE, index_col='Method').drop(
+        columns=['Mean', 'MAE'], errors='ignore'
+    )
+    assert scores.columns.equals(official.index)
+    scores.loc[metric_name] = official.round(4)
+    scores.loc[metric_name + '(ours)'] = actual.round(4)
+    calibration_summary(scores.sort_index()).to_csv(CALBR_SUMMARY_FILE)
 
     # Some images have no independent reference for this metric yet.
     expected = official.dropna()
