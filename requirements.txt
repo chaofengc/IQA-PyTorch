@@ -17,7 +17,8 @@ scikit-image
 scipy
 sentencepiece
 tensorboard
-timm>=0.8
+# JLD uses dynamic_img_size in the DINOv2 vision transformer.
+timm>=0.9.6
 torch>=1.13
 torchvision>=0.13
 tqdm

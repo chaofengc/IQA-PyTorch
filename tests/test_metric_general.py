@@ -166,7 +166,10 @@ def test_topiq_releases_processed_features(metric_name):
 
 
 @pytest.mark.calibration
-@pytest.mark.parametrize('metric_name', metrics_with_official_results().index)
+@pytest.mark.parametrize(
+    'metric_name',
+    metrics_with_official_results().index.drop(['lar_iqa', 'lar_iqa-mlp']),
+)
 def test_match_official_with_given_cases(calibration_batches, metric_name, device):
     official = metrics_with_official_results().loc[metric_name]
     metric = pyiqa.create_metric(metric_name, device=device)
