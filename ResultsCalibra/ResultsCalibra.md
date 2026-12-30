@@ -24,7 +24,7 @@ These absolute differences use the four-decimal scores in the summary. Compare e
 | NRQM | 0.00048 | 0.0021 | [S256x256.png](./dist_dir/S256x256.png) |
 | PI | 0.00032 | 0.0013 | [I03.bmp](./dist_dir/I03.bmp) |
 | PIQE | 0.00026 | 0.0008 | [S481x321.png](./dist_dir/S481x321.png) |
-| MAD | 0.01154 | 0.0404 | [S481x321.png](./dist_dir/S481x321.png) |
+| MAD | 0.00706 | 0.0367 | [I06.bmp](./dist_dir/I06.bmp) |
 | SSIM | 0.00010 | 0.0004 | [I03.bmp](./dist_dir/I03.bmp) |
 | VSI | 0.00000 | 0.0000 | All tied |
 

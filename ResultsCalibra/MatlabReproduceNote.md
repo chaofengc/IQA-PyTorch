@@ -55,6 +55,18 @@ On the CPU calibration run, all resized samples and first-scale opponent channel
 | MATLAB feature matrix, with PyIQA computing PCA and block distances | 56.587779 |
 | Native MATLAB end-to-end reference | 56.587779 |
 
+## MAD on S481x321.png
+
+Call `[index, map] = MAD_index(ref, dist)` separately on each double channel. To inspect the local statistics, capture standard deviation, skewness and kurtosis from both `ical_stat` calls for each scale and orientation inside the two-output path of `lo_index`. Requesting a third output from `MAD_index` selects a different path that skips accumulation of the low-quality map.
+
+| Channel | MATLAB HI | MATLAB LO | MATLAB MAD | PyIQA MAD (CPU) |
+| --- | ---: | ---: | ---: | ---: |
+| Red | 168.186167 | 0.848417 | 13.574889 | 13.574873 |
+| Green | 228.856501 | 0.857383 | 15.165019 | 15.164998 |
+| Blue | 250.214664 | 0.848004 | 15.534945 | 15.534935 |
+
+The Gabor filters zero the bin at MATLAB index `round(n/2 + 1)` on each axis. For this image the zero-based row and column are (161, 241). After `fftshift` this bin lands at (0, 0), suppressing the constant component. Using (160, 240) instead raised the mean absolute error in the low-quality map from 0.00000112 to 0.0266.
+
 ## Other references
 
 The LPIPS and DISTS reference scores for the generated images come from the authors' Python packages with released weights. LPIPS used `lpips==0.1.4` with AlexNet v0.1 and normalized RGB inputs. DISTS used `DISTS-pytorch==0.1`.
