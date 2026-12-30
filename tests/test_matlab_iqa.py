@@ -11,6 +11,8 @@ from pyiqa.matlab_utils import block_dct2, dct2d, imresize_uint8, padded_blocks
 from pyiqa.matlab_utils.statistics import average_subsample, gradient_magnitude
 from pyiqa.utils import imread2tensor
 
+CALIBRATION_DIR = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
+
 
 @pytest.mark.parametrize('size', [5, 8])
 def test_block_dct(size):
@@ -89,6 +91,73 @@ def test_identical_and_flat_inputs(name, expected):
     assert torch.isfinite(x.grad).all()
 
 
+@pytest.mark.parametrize(
+    'name,expected,lower_better',
+    [('dss', 1, False), ('ms_gmsd', 0, True), ('ms_gmsdc', 0, True)],
+)
+def test_batch_gradients_and_limits(name, expected, lower_better):
+    metric = pyiqa.create_metric(
+        name, device='cpu', as_loss=True, loss_reduction='none'
+    )
+    assert metric.lower_better == lower_better
+    x = torch.rand(3, 3, 49, 65)
+    x[0].zero_()
+    y = x.clone()
+    y[2] = torch.rand_like(y[2])
+    x.requires_grad_()
+    scores = metric(x, y)
+    assert scores.shape == (3,)
+    torch.testing.assert_close(scores[:2], x.new_full((2,), expected))
+    scores.sum().backward()
+    assert torch.isfinite(x.grad).all()
+    assert x.grad[2].abs().sum() > 0
+    with pytest.raises(ValueError, match='8x8'):
+        metric(x[:, :, :7], y[:, :, :7])
+    with pytest.raises(ValueError, match='matching'):
+        metric(x, y[:, :, :-1])
+
+
+def test_dss_partial_and_single_block():
+    metric = pyiqa.create_metric('dss', device='cpu')
+    a, b = torch.rand(2, 2, 1, 15, 13)
+    scores = metric(a, b)
+    assert torch.isfinite(scores).all()
+    torch.testing.assert_close(scores, metric(a[:, :, :8, :8], b[:, :, :8, :8]))
+
+
+def test_ms_gmsd_chroma_only_difference():
+    gray = pyiqa.create_metric('ms_gmsd', device='cpu')
+    color = pyiqa.create_metric('ms_gmsdc', device='cpu')
+    x = torch.zeros(1, 3, 31, 32)
+    y = torch.zeros_like(x)
+    x[:, 0] = 0.587
+    y[:, 1] = 0.299
+    assert gray(x, y).item() < 1e-6
+    assert color(x, y).item() > 0.1
+    assert gray(x[:, :1], y[:, :1]).item() > 0
+    with pytest.raises(ValueError, match='RGB'):
+        color(x[:, :1], y[:, :1])
+
+
+@pytest.fixture(scope='module')
+def matlab_scores():
+    with (CALIBRATION_DIR / 'results_official.csv').open() as file:
+        scores = {}
+        for row in csv.DictReader(file):
+            name = row.pop('Method')
+            scores[name] = row
+        return scores
+
+
+def _load_batch(filenames):
+    def load(folder):
+        return torch.stack(
+            [imread2tensor(str(CALIBRATION_DIR / folder / name)) for name in filenames]
+        )
+
+    return load('dist_dir'), load('ref_dir')
+
+
 @pytest.mark.calibration
 @pytest.mark.parametrize(
     'name',
@@ -107,23 +176,38 @@ def test_identical_and_flat_inputs(name, expected):
         'diivine',
     ],
 )
-def test_matlab_batch(name):
+def test_matlab_batch(name, matlab_scores):
     if torch.cuda.is_available():
         device = 'cuda'
     elif torch.backends.mps.is_available():
         device = 'mps'
     else:
         device = 'cpu'
-    root = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
-    with (root / 'results_official.csv').open() as file:
-        row = next(r for r in csv.DictReader(file) if r['Method'] == name)
     files = ['I03.bmp', 'I19.bmp']
-    dist, ref = [
-        torch.stack([imread2tensor(str(root / folder / f)) for f in files])
-        for folder in ('dist_dir', 'ref_dir')
-    ]
-    score = pyiqa.create_metric(name, device=device)(dist, ref)
+    metric = pyiqa.create_metric(name, device=device)
+    score = metric(*_load_batch(files))
     assert score.device.type == device
-    expected = torch.tensor([float(row[f]) for f in files])
+    expected = torch.tensor([float(matlab_scores[name][f]) for f in files])
     atol = {'sseq': 0.01, 'diivine': 0.05}.get(name, 0.0005)
     torch.testing.assert_close(score.cpu(), expected, atol=atol, rtol=0)
+
+
+@pytest.mark.calibration
+@pytest.mark.parametrize(
+    'device',
+    [
+        'cpu',
+        pytest.param(
+            'mps',
+            marks=pytest.mark.skipif(
+                not torch.backends.mps.is_available(), reason='MPS unavailable'
+            ),
+        ),
+    ],
+)
+def test_dss_matlab_scores(device, matlab_scores):
+    metric = pyiqa.create_metric('dss', device=device)
+    for filename, expected in matlab_scores['dss'].items():
+        score = metric(*_load_batch([filename]))
+        assert score.device.type == device
+        assert score.item() == pytest.approx(float(expected), abs=1e-6), filename

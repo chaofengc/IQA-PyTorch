@@ -1,80 +1,53 @@
-from pyiqa.data import build_dataset, build_dataloader
-import torch
+from itertools import islice
+from pathlib import Path
+
 import pytest
-import os
+import torch
 import yaml
 
 from pyiqa import load_dataset
+from pyiqa.data import build_dataloader, build_dataset
 
-
-with open('./pyiqa/default_dataset_configs.yml') as f:
-    options = yaml.safe_load(f)
-
-common_opt = {
-    'name': 'test',
-    'augment': {'resize': [224, 224]},
-    'batch_size_per_gpu': 32,
-    'num_worker_per_gpu': 8,
-    'phase': 'train',
-}
-
-@pytest.mark.parametrize(
-    ('test_dataset_name'),
-    [
-        (k)
-        for k in options.keys()
-        if os.path.exists(options[k]['dataroot_target'])
-            and os.path.exists(options[k]['meta_info_file'])
-    ],
-)
-def test_datasets_loading(test_dataset_name):
-    dataset_opt = options[test_dataset_name]
-    dataset_opt.update(common_opt)
-    dataset = build_dataset(dataset_opt)
-    dataloader = build_dataloader(dataset, dataset_opt)
-
-    num_batches = 0
-    max_num_test = 10
-    for data in dataloader:
-        if 'img' in data.keys():
-            img_tensor = data['img']
-            assert img_tensor.shape[1:] == torch.Size([3, 224, 224]), (
-                f'input image shape should be [3, 224, 224], but got {img_tensor.shape[1:]}'
-            )
-        elif 'ref_img' in data.keys():
-            ref_tensor = data['ref_img']
-            assert ref_tensor.shape[1:] == torch.Size([3, 224, 224]), (
-                f'reference image shape should be [3, 224, 224], but got {ref_tensor.shape[1:]}'
-            )
-        elif 'distA' in data.keys():
-            ref_tensor = data['distA_img']
-            assert ref_tensor.shape[1:] == torch.Size([3, 224, 224]), (
-                f'reference image shape should be [3, 224, 224], but got {ref_tensor.shape[1:]}'
-            )
-        elif 'distB' in data.keys():
-            ref_tensor = data['distB_img']
-            assert ref_tensor.shape[1:] == torch.Size([3, 224, 224]), (
-                f'reference image shape should be [3, 224, 224], but got {ref_tensor.shape[1:]}'
-            )
-        num_batches += 1
-        if num_batches > max_num_test:
-            break
+CONFIG = Path(__file__).resolve().parents[1] / 'pyiqa/default_dataset_configs.yml'
+with CONFIG.open() as file:
+    DATASETS = yaml.safe_load(file)
 
 
 @pytest.mark.parametrize(
-    ('test_dataset_name'),
+    'name',
     [
-        (k)
-        for k in options.keys()
-        if options[k]['type'] == 'GeneralFRDataset'
+        name
+        for name, opts in DATASETS.items()
+        if Path(opts['dataroot_target']).exists()
+        and Path(opts['meta_info_file']).exists()
     ],
 )
-def test_fr_datasets_loading(test_dataset_name):
-    idx0, idx1 = 0, 1
-    if test_dataset_name == 'live':
-        idx0, idx1 = -1, -2
+def test_datasets_loading(name):
+    opts = {
+        **DATASETS[name],
+        'name': 'test',
+        'augment': {'resize': [224, 224]},
+        'batch_size_per_gpu': 32,
+        'num_worker_per_gpu': 8,
+        'phase': 'train',
+    }
+    loader = build_dataloader(build_dataset(opts), opts)
+    for batch in islice(loader, 10):
+        image_keys = batch.keys() & {'img', 'ref_img', 'distA_img', 'distB_img'}
+        assert image_keys, f'No image tensors in {name}'
+        for key in image_keys:
+            assert batch[key].shape[1:] == (3, 224, 224), key
 
-    frdata = load_dataset(test_dataset_name)
 
-    assert not torch.allclose(frdata[idx0]['img'], frdata[idx1]['img']), f'distortion images of the same image should be different! {test_dataset_name}'
-    assert torch.allclose(frdata[idx0]['ref_img'], frdata[idx1]['ref_img']), f'reference images of the same image should be the same! {test_dataset_name}'
+@pytest.mark.parametrize(
+    'name',
+    [name for name, opts in DATASETS.items() if opts['type'] == 'GeneralFRDataset'],
+)
+def test_fr_datasets_loading(name):
+    dataset = load_dataset(name)
+    i, j = (-1, -2) if name == 'live' else (0, 1)
+    first, second = dataset[i], dataset[j]
+    assert not torch.allclose(first['img'], second['img'])
+    torch.testing.assert_close(
+        first['ref_img'], second['ref_img'], rtol=1e-5, atol=1e-8
+    )

@@ -2,11 +2,12 @@ import copy
 import weakref
 from pathlib import Path
 
-import pytest
-import pyiqa
-import torch
-from pyiqa.utils import imread2tensor
 import pandas as pd
+import pytest
+import torch
+
+import pyiqa
+from pyiqa.utils import imread2tensor
 
 # All metrics use the same tolerances when comparing with reference scores.
 CALIBRATION_ATOL = 1e-2
@@ -55,7 +56,8 @@ def calibration_batches():
     names = metrics_with_official_results().columns
     for folder in (REF_IMG_DIR, DIST_IMG_DIR):
         files = {
-            p.name for p in Path(folder).iterdir()
+            p.name
+            for p in Path(folder).iterdir()
             if p.suffix.lower() in {'.bmp', '.png', '.jpg', '.jpeg'}
         }
         assert files == set(names), f'Calibration files differ from CSV in {folder}'
@@ -77,9 +79,15 @@ def calibration_batches():
 @pytest.mark.parametrize('layer_type', ['encoder', 'decoder'])
 @pytest.mark.parametrize(
     'device',
-    ['cpu', pytest.param('cuda', marks=pytest.mark.skipif(
-        not torch.cuda.is_available(), reason='GPU not available'
-    ))],
+    [
+        'cpu',
+        pytest.param(
+            'cuda',
+            marks=pytest.mark.skipif(
+                not torch.cuda.is_available(), reason='GPU not available'
+            ),
+        ),
+    ],
 )
 def test_topiq_attention_without_weights(layer_type, device, monkeypatch):
     from pyiqa.archs.topiq_arch import TransformerDecoderLayer, TransformerEncoderLayer
@@ -142,10 +150,11 @@ def test_topiq_releases_processed_features(metric_name):
 
     metric.net.semantic_model.register_forward_hook(capture_features)
     for level, pool in enumerate(metric.net.weight_pool):
+
         def check_features(module, inputs, level=level):
             assert feature_refs
             for features in feature_refs:
-                assert all(ref() is None for ref in features[level + 1:])
+                assert all(ref() is None for ref in features[level + 1 :])
             checked_levels.append(level)
 
         pool.register_forward_pre_hook(check_features)
@@ -187,14 +196,19 @@ def test_match_official_with_given_cases(calibration_batches, metric_name, devic
     assert failures.empty, f'{metric_name} absolute errors: {failures.to_dict()}'
 
 
+def _eval_metric(name, device, **kwargs):
+    metric = pyiqa.create_metric(name, device=device, **kwargs)
+    metric.eval()
+    if hasattr(metric.net, 'test_sample'):
+        metric.net.test_sample = 1
+    return metric
+
+
 @pytest.mark.skipif(not torch.cuda.is_available(), reason='GPU not available')
 @pytest.mark.parametrize(
-    ('metric_name'),
-    [
-        (k)
-        for k in pyiqa.list_models()
-        if k
-        not in [
+    'metric_name',
+    pyiqa.list_models(
+        exclude_filters=[
             'ahiq',
             'fid',
             'vsi',
@@ -206,7 +220,7 @@ def test_match_official_with_given_cases(calibration_batches, metric_name, devic
             'qalign',
             'fgresq_pair',  # structured pair output, not a single score tensor
         ]
-    ],
+    ),
 )
 def test_cpu_gpu_consistency(metric_name):
     """Test if the metric results are consistent between CPU and GPU.
@@ -216,22 +230,11 @@ def test_cpu_gpu_consistency(metric_name):
         3. vsi will output NaN with random input.
     """
     x_cpu = torch.rand(1, 3, 224, 224)
-    x_gpu = x_cpu.cuda()
-    y_cpu = torch.rand(1, 3, 224, 224)
-    y_gpu = y_cpu.cuda()
-
-    metric_cpu = pyiqa.create_metric(metric_name, device='cpu')
-    metric_gpu = pyiqa.create_metric(metric_name, device='cuda')
-    metric_cpu.eval()
-    metric_gpu.eval()
-
-    if hasattr(metric_cpu.net, 'test_sample'):
-        metric_cpu.net.test_sample = 1
-    if hasattr(metric_gpu.net, 'test_sample'):
-        metric_gpu.net.test_sample = 1
-
+    y_cpu = torch.rand_like(x_cpu)
+    metric_cpu = _eval_metric(metric_name, 'cpu')
+    metric_gpu = _eval_metric(metric_name, 'cuda')
     score_cpu = metric_cpu(x_cpu, y_cpu)
-    score_gpu = metric_gpu(x_gpu, y_gpu)
+    score_gpu = metric_gpu(x_cpu.cuda(), y_cpu.cuda())
 
     assert torch.allclose(score_cpu, score_gpu.cpu(), atol=ATOL, rtol=RTOL), (
         f'Metric {metric_name} results mismatch between CPU and GPU.'
@@ -239,12 +242,9 @@ def test_cpu_gpu_consistency(metric_name):
 
 
 @pytest.mark.parametrize(
-    ('metric_name'),
-    [
-        (k)
-        for k in pyiqa.list_models()
-        if k
-        not in [
+    'metric_name',
+    pyiqa.list_models(
+        exclude_filters=[
             'pi',
             'nrqm',
             'bliinds2',  # The predictor selects a discrete score by argmin.
@@ -259,7 +259,7 @@ def test_cpu_gpu_consistency(metric_name):
             'topiq_nr-face',
             'inception_score',
         ]
-    ],
+    ),
 )
 def test_gradient_backward(metric_name, device):
     """Test if the metric can be used in a gradient descent process.
@@ -274,19 +274,14 @@ def test_gradient_backward(metric_name, device):
     y = torch.randn(*size).to(device)
     x.requires_grad_()
 
-    metric = pyiqa.create_metric(metric_name, as_loss=True, device=device)
-    metric.eval()
-    if hasattr(metric.net, 'test_sample'):
-        metric.net.test_sample = 1
-
+    metric = _eval_metric(metric_name, device, as_loss=True)
     score = metric(x, y)
     if isinstance(score, tuple):
         score = score[0]
     score.sum().backward()
 
-    assert torch.isnan(x.grad).sum() == 0, (
-        f'Metric {metric_name} cannot be used in a gradient descent process.'
-    )
+    assert x.grad is not None
+    assert torch.isfinite(x.grad).all()
 
     if torch.cuda.is_available():
         del x
@@ -295,18 +290,15 @@ def test_gradient_backward(metric_name, device):
 
 
 @pytest.mark.parametrize(
-    ('metric_name'),
-    [
-        (k)
-        for k in pyiqa.list_models()
-        if k not in ['sfid', 'fid', 'fid_dinov2', 'inception_score', 'clipscore']
-    ],
+    'metric_name',
+    pyiqa.list_models(
+        exclude_filters=['sfid', 'fid', 'fid_dinov2', 'inception_score', 'clipscore']
+    ),
 )
 def test_forward(metric_name, device):
-    """Test if the metric can be used in a gradient descent process.
-    pi, nrqm and fid are not tested because they are not differentiable.
-    mad and vsi give NaN with random input.
-    """
+    if 'qalign' in metric_name and device.type != 'cuda':
+        pytest.skip('Q-Align requires CUDA')
+
     kwargs = {}
     size = (2, 3, 224, 224)
     if 'swin' in metric_name:
@@ -323,15 +315,9 @@ def test_forward(metric_name, device):
     x = torch.rand(*size).to(device)
     y = torch.rand(*size).to(device)
 
-    if 'qalign' in metric_name and not torch.cuda.is_available():
-        return
-
-    metric = pyiqa.create_metric(metric_name, device=device, **kwargs)
-    metric.eval()
-    if hasattr(metric.net, 'test_sample'):
-        metric.net.test_sample = 1
-
+    metric = _eval_metric(metric_name, device, **kwargs)
     score = metric(x, y)
+    assert score is not None
 
     if torch.cuda.is_available():
         del x

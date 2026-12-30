@@ -99,9 +99,7 @@ def test_patch_batching_does_not_change_training_mode(model, monkeypatch):
                 processed_batch_sizes.append(len(dist_patches))
                 return compute_patch_outputs(dist_patches, ref_patches)
 
-            monkeypatch.setattr(
-                model, '_compute_patch_outputs', record_batch_size
-            )
+            monkeypatch.setattr(model, '_compute_patch_outputs', record_batch_size)
             model.patch_batch_size = 2
             actual = model(distorted, reference)
     finally:
@@ -140,9 +138,7 @@ def test_streamed_patch_batching_preserves_input_gradients(model):
             parameter.requires_grad_(requires_grad)
 
     torch.testing.assert_close(actual_score, expected_score, rtol=1e-5, atol=1e-6)
-    for actual_gradient, expected_gradient in zip(
-        actual_gradients, expected_gradients
-    ):
+    for actual_gradient, expected_gradient in zip(actual_gradients, expected_gradients):
         torch.testing.assert_close(
             actual_gradient, expected_gradient, rtol=1e-5, atol=1e-6
         )

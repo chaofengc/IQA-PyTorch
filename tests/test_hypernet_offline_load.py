@@ -10,15 +10,7 @@ def test_hyperiqa_local_pretrained_model_path_does_not_download_backbone(
 ):
     real_create_model = timm.create_model
 
-    # Build a valid local HyperNet checkpoint without touching the network.
-    monkeypatch.setattr(
-        timm,
-        'create_model',
-        lambda model_name, pretrained=True, **kwargs: real_create_model(
-            model_name, pretrained=False, **kwargs
-        ),
-    )
-    template = HyperNet(pretrained=False)
+    template = HyperNet(pretrained=False, backbone_pretrain=False)
     ckpt_path = tmp_path / 'HyperIQA-local.pth'
     torch.save({'params': template.state_dict()}, ckpt_path)
 
@@ -42,8 +34,9 @@ def test_hyperiqa_local_pretrained_model_path_does_not_download_backbone(
     )
     assert isinstance(metric_unpretrained_flag, HyperNet)
 
-    # Also verify pretrained=False with explicit backbone_pretrain=False stays offline,
-    # while pretrained=False alone preserves backbone_pretrain=True for training.
+
+def test_backbone_pretraining_defaults(monkeypatch):
+    real_create_model = timm.create_model
     seen_flags = []
 
     def _record_create_model(model_name, pretrained=True, **kwargs):

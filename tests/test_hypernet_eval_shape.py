@@ -1,26 +1,12 @@
 import numpy as np
-import pytest
-import timm
 import torch
 
 from pyiqa.archs.hypernet_arch import HyperNet
 from pyiqa.metrics.correlation_coefficient import calculate_plcc, calculate_srcc
 
 
-@pytest.fixture
-def offline_hypernet(monkeypatch):
-    real_create_model = timm.create_model
-
-    def _no_download_create_model(model_name, pretrained=True, **kwargs):
-        return real_create_model(model_name, pretrained=False, **kwargs)
-
-    monkeypatch.setattr(timm, 'create_model', _no_download_create_model)
-    return HyperNet(pretrained=False, num_crop=2)
-
-
-def test_hypernet_eval_output_shape_matches_train_and_metrics(offline_hypernet):
-    model = offline_hypernet
-
+def test_hypernet_eval_output_shape_matches_train_and_metrics():
+    model = HyperNet(pretrained=False, backbone_pretrain=False, num_crop=2)
     model.train()
     train_out = model(torch.rand(2, 3, 224, 224))
     assert train_out.shape == (2, 1)
@@ -37,7 +23,7 @@ def test_hypernet_eval_output_shape_matches_train_and_metrics(offline_hypernet):
 
     # Mirror GeneralIQAModel.nondist_validation aggregation before PLCC/SRCC.
     pred_score = torch.cat(eval_batches, dim=0).squeeze(1).cpu().numpy()
-    gt_mos = torch.tensor([[0.2], [0.4], [0.6], [0.8]]).squeeze(1).cpu().numpy()
+    gt_mos = np.array([0.2, 0.4, 0.6, 0.8])
 
     assert pred_score.shape == gt_mos.shape == (4,)
     plcc = calculate_plcc(pred_score, gt_mos)

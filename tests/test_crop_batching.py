@@ -21,7 +21,7 @@ def test_ahiq_crop_batches_preserve_scores_and_gradients(monkeypatch):
         batch_sizes.append(len(x))
         return (x[:, 0, 0, 0] + 2 * y[:, 0, -1, -1]).unsqueeze(1)
 
-    monkeypatch.setattr(model, "regress_score", regress_score)
+    monkeypatch.setattr(model, 'regress_score', regress_score)
     x = torch.rand(2, 3, 4, 4, requires_grad=True)
     y = torch.rand(2, 3, 4, 4, requires_grad=True)
     x_crops, y_crops = uniform_crop([x, y], 2, model.crops)
@@ -57,15 +57,15 @@ def test_maniqa_crop_batches_preserve_weighted_scores_and_gradients(monkeypatch)
         weights = torch.stack((values + 1, 2 - values), dim=1).unsqueeze(-1)
         return scores, weights
 
-    monkeypatch.setattr(model, "_forward_patches", patch_outputs)
+    monkeypatch.setattr(model, '_forward_patches', patch_outputs)
     monkeypatch.setattr(
         maniqa_arch,
-        "uniform_crop",
+        'uniform_crop',
         lambda x, crop_size, crop_num: uniform_crop(x, 2, crop_num),
     )
     monkeypatch.setattr(
         maniqa_arch,
-        "random_crop",
+        'random_crop',
         lambda x, crop_size, crop_num: x[..., :2, :2],
     )
     x = torch.rand(2, 3, 4, 4, requires_grad=True)
@@ -112,14 +112,14 @@ def test_tres_skips_flip_only_in_evaluation(monkeypatch):
     model.consistency = nn.L1Loss()
     model.avg7 = nn.AvgPool2d(7)
     for name in (
-        "avg8",
-        "avg4",
-        "avg2",
-        "drop2d",
-        "L2pooling_l1",
-        "L2pooling_l2",
-        "L2pooling_l3",
-        "L2pooling_l4",
+        'avg8',
+        'avg4',
+        'avg2',
+        'drop2d',
+        'L2pooling_l1',
+        'L2pooling_l2',
+        'L2pooling_l3',
+        'L2pooling_l4',
     ):
         setattr(model, name, nn.Identity())
     calls = []
@@ -129,9 +129,9 @@ def test_tres_skips_flip_only_in_evaluation(monkeypatch):
         feature = x.mean(dim=1, keepdim=True)
         return feature, feature, feature, feature, feature
 
-    monkeypatch.setattr(model, "forward_backbone", backbone)
-    monkeypatch.setattr(tres_arch, "uniform_crop", lambda x, size, count: x)
-    monkeypatch.setattr(tres_arch, "random_crop", lambda x, size, count: x)
+    monkeypatch.setattr(model, 'forward_backbone', backbone)
+    monkeypatch.setattr(tres_arch, 'uniform_crop', lambda x, size, count: x)
+    monkeypatch.setattr(tres_arch, 'random_crop', lambda x, size, count: x)
     x = torch.rand(2, 3, 7, 7, requires_grad=True)
 
     model.eval()

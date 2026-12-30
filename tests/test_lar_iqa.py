@@ -1,7 +1,3 @@
-import os
-import subprocess
-import sys
-
 import pytest
 import torch
 
@@ -9,19 +5,12 @@ from pyiqa.archs import lar_iqa_arch
 from pyiqa.archs.lar_iqa_arch import LARIQA, KANLinear
 
 
-@pytest.mark.parametrize('endpoint', [None, 'https://hf-mirror.com'])
-def test_default_urls_follow_hf_endpoint(endpoint):
-    env = os.environ.copy()
-    env.pop('HF_ENDPOINT', None)
-    if endpoint is not None:
-        env['HF_ENDPOINT'] = endpoint
-    base = f'{endpoint or "https://huggingface.co"}/abhijay/LAR-IQA/resolve/main'
-    script = (
-        'from pyiqa.archs.lar_iqa_arch import default_model_urls\n'
-        f"assert default_model_urls['kan'] == '{base}/LAR-IQA_KAN-70c243d7.pth'\n"
-        f"assert default_model_urls['mlp'] == '{base}/LAR-IQA_MLP-68116e2d.pth'\n"
+def test_default_urls_follow_hf_endpoint(check_model_urls):
+    check_model_urls(
+        lar_iqa_arch.__name__,
+        'abhijay/LAR-IQA',
+        {'kan': 'LAR-IQA_KAN-70c243d7.pth', 'mlp': 'LAR-IQA_MLP-68116e2d.pth'},
     )
-    subprocess.run([sys.executable, '-c', script], env=env, check=True)
 
 
 @pytest.mark.parametrize('head', ['kan', 'mlp'])

@@ -7,7 +7,9 @@ from pyiqa.archs.ssim_arch import MS_SSIM, ms_ssim
 @pytest.mark.parametrize('size', [(96, 96), (160, 160), (200, 160)])
 def test_ms_ssim_rejects_inputs_too_small_for_five_levels(size):
     x = torch.rand(1, 3, *size)
-    with pytest.raises(ValueError, match=rf'{size[0]}x{size[1]} is too small for MS-SSIM'):
+    with pytest.raises(
+        ValueError, match=rf'{size[0]}x{size[1]} is too small for MS-SSIM'
+    ):
         MS_SSIM()(x, x.clone())
 
 
@@ -25,7 +27,9 @@ def test_ms_ssim_shape_mismatch_message_has_shapes():
         MS_SSIM()(torch.rand(1, 3, 176, 176), torch.rand(1, 3, 177, 177))
 
 
-@pytest.mark.parametrize('window, minimum', [((6, 11), (81, 161)), ((11, 6), (161, 81))])
+@pytest.mark.parametrize(
+    'window, minimum', [((6, 11), (81, 161)), ((11, 6), (161, 81))]
+)
 def test_ms_ssim_rectangular_window_limits(window, minimum):
     win = torch.ones(1, 1, *window)
     win /= win.sum()

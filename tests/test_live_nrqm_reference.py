@@ -24,7 +24,7 @@ from pyiqa.matlab_utils.nss_feature import estimate_aggd_param
 
 
 def pattern(h, w):
-    y, x = torch.meshgrid(torch.arange(h), torch.arange(w), indexing="ij")
+    y, x = torch.meshgrid(torch.arange(h), torch.arange(w), indexing='ij')
     return ((x**2 + 3 * y**2 + 7 * x * y + 13 * x) % 256).double()[None, None]
 
 
@@ -34,7 +34,7 @@ def test_niqe_no_complete_rows_isolated():
     actual = calculate_niqe(torch.cat([img, torch.zeros_like(img)]), **kwargs)
     assert torch.isnan(actual[1])
     torch.testing.assert_close(actual[0], calculate_niqe(img, **kwargs))
-    with pytest.raises(ValueError, match="96x96"):
+    with pytest.raises(ValueError, match='96x96'):
         calculate_niqe(pattern(100, 110) / 255, crop_border=4, **kwargs)
 
 
@@ -42,8 +42,8 @@ def test_brisque_libsvm_text_precision_and_gradient():
     f = torch.linspace(
         0.0123456789, 1.987654321, 36, dtype=torch.float64, requires_grad=True
     )
-    raw = f.new_tensor([float(f"{v:.6f}") for v in f.detach().tolist()])
-    expected = f.new_tensor([float(f"{v:.6g}") for v in scale_features(raw).tolist()])
+    raw = f.new_tensor([float(f'{v:.6f}') for v in f.detach().tolist()])
+    expected = f.new_tensor([float(f'{v:.6g}') for v in scale_features(raw).tolist()])
     actual = _libsvm_features(f)
     torch.testing.assert_close(actual, expected, atol=1e-12, rtol=0)
     torch.testing.assert_close(
