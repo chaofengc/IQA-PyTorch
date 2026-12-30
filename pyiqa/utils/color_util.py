@@ -10,22 +10,12 @@ from typing import Union, Dict
 import torch
 import torch.nn.functional as F
 
+from pyiqa.matlab_utils.functions import diff_round, matlab_gray as matlab_gray
+
 
 def safe_frac_pow(x: torch.Tensor, p) -> torch.Tensor:
     EPS = torch.finfo(x.dtype).eps
     return torch.sign(x) * torch.abs(x + EPS).pow(p)
-
-
-def matlab_gray(x):
-    """Convert normalized RGB or gray inputs to MATLAB uint8 luminance (0–255)."""
-    if x.shape[1] == 3:
-        weights = x.new_tensor([0.298936021293775, 0.587043074451121, 0.114020904255103])
-        x = ((x * 255) * weights.view(1, 3, 1, 1)).sum(dim=1, keepdim=True)
-    elif x.shape[1] == 1:
-        x = x * 255
-    else:
-        raise ValueError('Expected a grayscale or RGB image.')
-    return x - x.detach() + x.round()
 
 
 def to_y_channel(
@@ -52,7 +42,7 @@ def to_y_channel(
         out_img = img[:, [0], :, :] * out_data_range
     if out_data_range >= 255:
         # differentiable round with pytorch
-        out_img = out_img - out_img.detach() + out_img.round()
+        out_img = diff_round(out_img)
     return out_img
 
 

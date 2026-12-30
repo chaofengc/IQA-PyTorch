@@ -28,7 +28,7 @@ No copyright line is stated in the project.
 
 License: Apache License 2.0
 
-Used in: `pyiqa/archs/brisque_arch.py`, `pyiqa/archs/fsim_arch.py`, `pyiqa/archs/vsi_arch.py`, `pyiqa/archs/func_util.py`, `pyiqa/utils/color_util.py`, `pyiqa/matlab_utils/resize.py`
+Used in: `pyiqa/archs/brisque_arch.py`, `pyiqa/archs/fsim_arch.py`, `pyiqa/archs/vsi_arch.py`, `pyiqa/archs/func_util.py`, `pyiqa/matlab_utils/nss_feature.py`, `pyiqa/matlab_utils/statistics.py`, `pyiqa/utils/color_util.py`, `pyiqa/matlab_utils/resize.py`
 
 ### pytorch-fid
 

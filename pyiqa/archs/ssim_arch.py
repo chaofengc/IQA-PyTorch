@@ -21,10 +21,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from pyiqa.matlab_utils import SCFpyr_PyTorch, filter2, fspecial, math_util
+from pyiqa.matlab_utils.statistics import preprocess_rgb
 from pyiqa.utils.color_util import to_y_channel
-from pyiqa.matlab_utils import fspecial, SCFpyr_PyTorch, math_util, filter2
 from pyiqa.utils.registry import ARCH_REGISTRY
-from .func_util import preprocess_rgb
 
 
 def ssim(

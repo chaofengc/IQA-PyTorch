@@ -3,8 +3,7 @@
 import torch
 from torch import nn
 
-from pyiqa.matlab_utils import block_dct2
-from pyiqa.utils.color_util import matlab_gray
+from pyiqa.matlab_utils import block_dct2, matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 _CSF = [

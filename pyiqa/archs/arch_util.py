@@ -1,22 +1,27 @@
 """Shared tensor, network, and model-loading utilities for IQA architectures."""
 
-from collections import OrderedDict
 import collections.abc
-from itertools import repeat
-import numpy as np
+from collections import OrderedDict
 
+import numpy as np
 import torch
+import torchvision.transforms as T
+from huggingface_hub import hf_hub_url
 from torch import nn as nn
 from torch.nn import functional as F
 from torch.nn import init as init
 from torch.nn.modules.batchnorm import _BatchNorm
-import torchvision.transforms as T
 
-from huggingface_hub import hf_hub_url
-
-from .constants import OPENAI_CLIP_MEAN, OPENAI_CLIP_STD
+from pyiqa.matlab_utils.padding import (
+    to_1tuple as to_1tuple,
+    to_2tuple as to_2tuple,
+    to_3tuple as to_3tuple,
+    to_4tuple as to_4tuple,
+    to_ntuple as to_ntuple,
+)
 from pyiqa.utils.download_util import load_file_from_url
 
+from .constants import OPENAI_CLIP_MEAN, OPENAI_CLIP_STD
 
 # --------------------------------------------
 # IQA utils
@@ -233,33 +238,6 @@ def load_pretrained_network(
         state_dict = state_dict[weight_keys]
     state_dict = clean_state_dict(state_dict)
     net.load_state_dict(state_dict, strict=strict)
-
-
-def _ntuple(n):
-    """
-    Convert input to a tuple of length n.
-
-    Args:
-        n (int): Length of the tuple.
-
-    Returns:
-        function: Function to convert input to a tuple of length n.
-    """
-
-    def parse(x):
-        """Convert a scalar to an n-tuple, leaving iterable inputs unchanged."""
-        if isinstance(x, collections.abc.Iterable):
-            return x
-        return tuple(repeat(x, n))
-
-    return parse
-
-
-to_1tuple = _ntuple(1)
-to_2tuple = _ntuple(2)
-to_3tuple = _ntuple(3)
-to_4tuple = _ntuple(4)
-to_ntuple = _ntuple
 
 
 @torch.no_grad()

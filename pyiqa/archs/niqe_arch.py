@@ -13,33 +13,35 @@ ILNIQE Metric
 """
 
 import math
+
 import numpy as np
 import scipy
 import scipy.io
 import torch
 
-from pyiqa.utils.color_util import matlab_gray, to_y_channel
-from pyiqa.utils.download_util import load_file_from_url
+from pyiqa.archs.arch_util import get_url_from_name
+from pyiqa.archs.fsim_arch import _construct_filters
 from pyiqa.matlab_utils import (
-    fspecial,
+    blockproc,
     conv2d,
-    imfilter,
+    diff_round,
     fitweibull,
+    fspecial,
+    imfilter,
+    imresize_uint8,
+    live_half_scale,
+    matlab_gray,
     nancov,
     nanmean,
-    blockproc,
 )
-from pyiqa.matlab_utils.nss_feature import compute_nss_features
-from pyiqa.matlab_utils.resize import resize_1d
-from .func_util import (
-    diff_round,
+from pyiqa.matlab_utils.nss_feature import (
+    compute_nss_features,
     estimate_aggd_param,
-    live_half_scale,
     live_normalize,
 )
-from pyiqa.archs.fsim_arch import _construct_filters
+from pyiqa.utils.color_util import to_y_channel
+from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.archs.arch_util import get_url_from_name
 
 default_model_urls = {
     'url': get_url_from_name('niqe_modelparameters.mat'),
@@ -53,63 +55,32 @@ def compute_feature(
     block: torch.Tensor,
     ilniqe: bool = False,
 ) -> torch.Tensor:
-    """Compute features.
-    Args:
-        block (Tensor): Image block in shape (b, c, h, w).
-    Returns:
-        list: Features with length of 18.
-    """
-    bsz = block.shape[0]
-    aggd_block = block[:, [0]]
-    alpha, beta_l, beta_r = estimate_aggd_param(aggd_block)
-    feat = [alpha, (beta_l + beta_r) / 2]
+    """Extract the 18 LIVE features, plus extra channel statistics for ILNIQE."""
+    base = compute_nss_features(block[:, :1], matlab=False)
+    if not ilniqe:
+        return base
 
-    # distortions disturb the fairly regular structure of natural images.
-    # This deviation can be captured by analyzing the sample distribution of
-    # the products of pairs of adjacent coefficients computed along
-    # horizontal, vertical and diagonal orientations.
-    shifts = [[0, 1], [1, 0], [1, 1], [1, -1]]
-    for i in range(len(shifts)):
-        shifted_block = torch.roll(aggd_block, shifts[i], dims=(2, 3))
-        alpha, beta_l, beta_r = estimate_aggd_param(aggd_block * shifted_block)
-        # Eq. 8
-        mean = (beta_r - beta_l) * (
-            torch.lgamma(2 / alpha) - torch.lgamma(1 / alpha)
-        ).exp()
-        feat.extend((alpha, mean, beta_l, beta_r))
-    feat = [x.reshape(bsz, 1) for x in feat]
+    batch = block.size(0)
 
-    if ilniqe:
-        tmp_block = block[:, 1:4]
-        channels = 4 - 1
-        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1), eps=1e-6)
-        scale_shape = shape_scale[:, [1, 0]].reshape(bsz, -1)
-        feat.append(scale_shape)
+    def weibull_features(channels):
+        params = fitweibull(channels.flatten(0, 1).flatten(1), eps=1e-6)
+        return params[:, [1, 0]].reshape(batch, -1)
 
-        mu = torch.mean(block[:, 4:7], dim=(2, 3))
-        sigmaSquare = torch.var(block[:, 4:7], dim=(2, 3))
-        mu_sigma = torch.stack((mu, sigmaSquare), dim=-1).reshape(bsz, -1)
-        feat.append(mu_sigma)
-
-        channels = 85 - 7
-        tmp_block = block[:, 7:85].reshape(bsz * channels, 1, *block.shape[2:])
-        alpha_data, beta_l_data, beta_r_data = estimate_aggd_param(tmp_block)
-        alpha_data = alpha_data.reshape(bsz, channels)
-        beta_l_data = beta_l_data.reshape(bsz, channels)
-        beta_r_data = beta_r_data.reshape(bsz, channels)
-        alpha_beta = torch.stack(
-            [alpha_data, (beta_l_data + beta_r_data) / 2], dim=-1
-        ).reshape(bsz, -1)
-        feat.append(alpha_beta)
-
-        tmp_block = block[:, 85:109]
-        channels = 109 - 85
-        shape_scale = fitweibull(tmp_block.reshape(bsz * channels, -1), eps=1e-6)
-        scale_shape = shape_scale[:, [1, 0]].reshape(bsz, -1)
-        feat.append(scale_shape)
-
-    feat = torch.cat(feat, dim=-1)
-    return feat
+    colors = block[:, 4:7]
+    moments = torch.stack((colors.mean((2, 3)), colors.var((2, 3))), dim=-1)
+    bands = block[:, 7:85].flatten(0, 1).unsqueeze(1)
+    alpha, left, right = estimate_aggd_param(bands, include_zero=False)
+    aggd = torch.stack((alpha, (left + right) / 2), dim=-1)
+    return torch.cat(
+        [
+            base,
+            weibull_features(block[:, 1:4]),
+            moments.flatten(1),
+            aggd.reshape(batch, -1),
+            weibull_features(block[:, 85:109]),
+        ],
+        dim=1,
+    )
 
 
 def niqe(
@@ -260,19 +231,6 @@ def gauDerivative(sigma, in_ch=1, out_ch=1, device=None):
     return dx, dy
 
 
-def _ilniqe_resize(img, size):
-    """Match imresize on uint8 RGB, including rounding after each pass."""
-    b, c, h, w = img.shape
-    img = img.reshape(b * c, 1, h, w)
-    # MATLAB processes the smaller scale factor first.
-    for dim in ((-2, -1) if h >= w else (-1, -2)):
-        scale = size / img.size(dim)
-        img = resize_1d(img, dim, size, scale, matlab_coordinates=True)
-        # Round nonnegative half values up with a straight-through gradient.
-        img = (img - img.detach() + (img + 0.5).floor()).clamp(0, 255)
-    return img.reshape(b, c, size, size)
-
-
 def _ilniqe_magnitude(dx, dy):
     # MATLAB adds eps after the norm. An offset inside sqrt changes the
     # Weibull fit on patches with many nearly zero gradients.
@@ -326,7 +284,7 @@ def ilniqe(
     # nanConst = 2000
 
     if resize:
-        img = _ilniqe_resize(img, normalizedWidth)
+        img = imresize_uint8(img, sizes=(normalizedWidth, normalizedWidth))
 
     # crop image
     b, c, h, w = img.shape

@@ -20,15 +20,16 @@ Refer to:
 
 """
 
-import math
 import functools
+import math
 from typing import Tuple
-import torch.nn as nn
-import torch
 
-from pyiqa.utils.registry import ARCH_REGISTRY
+import torch
+import torch.nn as nn
+
+from pyiqa.matlab_utils.statistics import get_meshgrid, gradient_magnitude, similarity
 from pyiqa.utils.color_util import rgb2yiq
-from .func_util import gradient_map, similarity_map, ifftshift, get_meshgrid
+from pyiqa.utils.registry import ARCH_REGISTRY
 
 
 def fsim(
@@ -120,20 +121,16 @@ def fsim(
     )
 
     # Gradient maps
-    scharr_filter = (
-        torch.tensor([[[-3.0, 0.0, 3.0], [-10.0, 0.0, 10.0], [-3.0, 0.0, 3.0]]]) / 16
-    )
-
-    kernels = torch.stack([scharr_filter, scharr_filter.transpose(-1, -2)])
-    grad_map_x = gradient_map(x_lum, kernels)
-    grad_map_y = gradient_map(y_lum, kernels)
+    grad_map_x = gradient_magnitude(x_lum, eps=torch.finfo(x_lum.dtype).eps)
+    grad_map_y = gradient_magnitude(y_lum, eps=torch.finfo(y_lum.dtype).eps)
 
     # Constants from the paper
     T1, T2, T3, T4, lmbda = 0.85, 160, 200, 200, 0.03
 
     # Compute FSIM
-    PC = similarity_map(pc_x, pc_y, T1)
-    GM = similarity_map(grad_map_x, grad_map_y, T2)
+    similarity_eps = torch.finfo(torch.float32).eps
+    PC = similarity(pc_x, pc_y, T1, eps=similarity_eps)
+    GM = similarity(grad_map_x, grad_map_y, T2, eps=similarity_eps)
     pc_max = torch.where(pc_x > pc_y, pc_x, pc_y)
     score = GM * PC * pc_max  # torch.sum(score)/torch.sum(pc_max)
 
@@ -141,8 +138,8 @@ def fsim(
         assert num_channels == 3, (
             'Chromatic component can be computed only for RGB images!'
         )
-        S_I = similarity_map(x_i, y_i, T3)
-        S_Q = similarity_map(x_q, y_q, T4)
+        S_I = similarity(x_i, y_i, T3, eps=similarity_eps)
+        S_Q = similarity(x_q, y_q, T4, eps=similarity_eps)
         score = score * torch.abs(S_I * S_Q) ** lmbda
         # Complex gradients will work in PyTorch 1.6.0
         # score = score * torch.real((S_I * S_Q).to(torch.complex64) ** lmbda)
@@ -195,8 +192,8 @@ def _construct_filters(
     # Quadrant shift radius and theta so that filters are constructed with 0 frequency at the corners.
     # Get rid of the 0 radius value at the 0 frequency point (now at top-left corner)
     # so that taking the log of the radius will not cause trouble.
-    radius = ifftshift(radius)
-    theta = ifftshift(theta)
+    radius = torch.fft.ifftshift(radius)
+    theta = torch.fft.ifftshift(theta)
     radius[0, 0] = 1
 
     sintheta = torch.sin(theta)
@@ -421,7 +418,7 @@ def _lowpassfilter(size: Tuple[int, int], cutoff: float, n: int) -> torch.Tensor
     # A matrix with every pixel = radius relative to centre.
     radius = torch.sqrt(grid_x**2 + grid_y**2)
 
-    return ifftshift(1.0 / (1.0 + (radius / cutoff) ** (2 * n)))
+    return torch.fft.ifftshift(1.0 / (1.0 + (radius / cutoff) ** (2 * n)))
 
 
 @ARCH_REGISTRY.register()

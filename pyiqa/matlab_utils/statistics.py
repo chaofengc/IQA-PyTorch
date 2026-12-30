@@ -1,7 +1,27 @@
 """Batched local statistics used by MATLAB image quality models."""
 
+from typing import Tuple
+
 import torch
 import torch.nn.functional as F
+
+from pyiqa.utils.color_util import to_y_channel
+
+from .functions import diff_round
+
+
+def preprocess_rgb(x, test_y_channel, data_range: float = 1, color_space='yiq'):
+    """Scale RGB or luminance, rounding 8-bit samples with a straight-through gradient."""
+    if test_y_channel and x.shape[1] == 3:
+        return to_y_channel(x, data_range, color_space)
+    x = x * data_range
+
+    return diff_round(x) if data_range == 255 else x
+
+
+def safe_sqrt(x: torch.Tensor) -> torch.Tensor:
+    """Add machine epsilon before taking the square root."""
+    return torch.sqrt(x + torch.finfo(x.dtype).eps)
 
 
 def average_subsample(x, factor=None):
@@ -68,3 +88,13 @@ def gsm_energy(samples):
     inv = keep / torch.where(keep, values, 1)
     energy = ((samples @ basis).square() * inv[:, None]).mean(-1)
     return energy, values.clamp_min(0)
+
+
+def get_meshgrid(size: Tuple[int, int]) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Centered frequency grid used by FSIM and VSI."""
+
+    def axis(n):
+        half = n // 2
+        return torch.arange(-half, n - half) / max(2 * half, 1)
+
+    return torch.meshgrid(axis(size[0]), axis(size[1]), indexing='ij')

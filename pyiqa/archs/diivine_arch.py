@@ -4,12 +4,11 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from pyiqa.matlab_utils import fspecial, imresize
+from pyiqa.matlab_utils import fspecial, imresize, matlab_gray
 from pyiqa.matlab_utils.libsvm import DistortionSVM, load_mat_model
 from pyiqa.matlab_utils.nss_feature import ggd_ratio_table
 from pyiqa.matlab_utils.pyramid import steerable_bands
 from pyiqa.matlab_utils.statistics import gsm_energy, local_moments
-from pyiqa.utils.color_util import matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 _URL = 'https://live.ece.utexas.edu/research/quality/DIIVINE_release.zip'

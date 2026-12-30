@@ -6,7 +6,8 @@ import torch
 from PIL import Image
 from torchvision.transforms.functional import pil_to_tensor
 
-from pyiqa.archs.niqe_arch import _ilniqe_magnitude, _ilniqe_resize
+from pyiqa.archs.niqe_arch import _ilniqe_magnitude
+from pyiqa.matlab_utils import imresize_uint8
 
 
 def test_ilniqe_uint8_resize():
@@ -15,7 +16,7 @@ def test_ilniqe_uint8_resize():
     path = Path(__file__).resolve().parents[1] / 'ResultsCalibra/dist_dir/I19.bmp'
     with Image.open(path) as image:
         rgb = pil_to_tensor(image.convert('RGB')).double().unsqueeze(0)
-    result = _ilniqe_resize(rgb, 524)
+    result = imresize_uint8(rgb, sizes=(524, 524))
     assert result[0, :, 458, 3].tolist() == [210, 219, 162]
     assert result[0, :, 13, 327].tolist() == [146, 155, 98]
 

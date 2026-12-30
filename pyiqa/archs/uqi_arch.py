@@ -4,7 +4,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from pyiqa.utils.color_util import matlab_gray
+from pyiqa.matlab_utils import matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 

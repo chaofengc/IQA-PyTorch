@@ -20,24 +20,24 @@ Refer to:
     Official MATLAB code: https://cslinzhang.github.io/home/IQA/VSI/VSI.htm
 """
 
+import functools
 import math
 import warnings
-import functools
-from typing import Union, Tuple
+from typing import Tuple, Union
+
 import torch
 import torch.nn as nn
-from torch.nn.functional import avg_pool2d, interpolate, pad
+from torch.nn.functional import interpolate
 
-from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.utils.color_util import rgb2lmn, rgb2lab
-from .func_util import (
-    ifftshift,
-    gradient_map,
+from pyiqa.matlab_utils.statistics import (
+    average_subsample,
     get_meshgrid,
-    similarity_map,
-    scharr_filter,
+    gradient_magnitude,
     safe_sqrt,
+    similarity,
 )
+from pyiqa.utils.color_util import rgb2lab, rgb2lmn
+from pyiqa.utils.registry import ARCH_REGISTRY
 
 
 def vsi(
@@ -111,32 +111,22 @@ def vsi(
         sigma_c=sigma_c,
     )
 
-    # MATLAB rounds halves up and samples conv2(..., 'same') from pixel 1.
-    # Even kernels put the extra zero on the bottom and right.
-    kernel_size = max(1, (min(vs_x.shape[-2:]) + 128) // 256)
-    if kernel_size > 1:
-        start, end = (kernel_size - 1) // 2, kernel_size // 2
-
-        def downsample(t):
-            return avg_pool2d(pad(t, (start, end, start, end)), kernel_size)
-
-        vs_x, vs_y = downsample(vs_x), downsample(vs_y)
-        x, y = downsample(x), downsample(y)
+    vs_x, vs_y = average_subsample(vs_x), average_subsample(vs_y)
+    x, y = average_subsample(x), average_subsample(y)
 
     # Convert to LMN colour space (linear, so it commutes with padding and pooling)
     x_lmn = rgb2lmn(x)
     y_lmn = rgb2lmn(y)
 
     # Calculate gradient map
-    scharr = scharr_filter()
-    kernels = torch.stack([scharr, scharr.transpose(1, 2)]).to(x_lmn)
-    gm_x = gradient_map(x_lmn[:, :1], kernels)
-    gm_y = gradient_map(y_lmn[:, :1], kernels)
+    gm_x = gradient_magnitude(x_lmn[:, :1], eps=torch.finfo(x_lmn.dtype).eps)
+    gm_y = gradient_magnitude(y_lmn[:, :1], eps=torch.finfo(y_lmn.dtype).eps)
 
     # Calculate all similarity maps
-    s_vs = similarity_map(vs_x, vs_y, c1)
-    s_gm = similarity_map(gm_x, gm_y, c2)
-    s_mn = similarity_map(x_lmn[:, 1:], y_lmn[:, 1:], c3)
+    similarity_eps = torch.finfo(torch.float32).eps
+    s_vs = similarity(vs_x, vs_y, c1, eps=similarity_eps)
+    s_gm = similarity(gm_x, gm_y, c2, eps=similarity_eps)
+    s_mn = similarity(x_lmn[:, 1:], y_lmn[:, 1:], c3, eps=similarity_eps)
     s_c = s_mn[:, :1] * s_mn[:, 1:]
 
     # Real part of s_c ** beta: the phase is pi for negative values and 0 otherwise
@@ -236,7 +226,7 @@ def _log_gabor(size: Tuple[int, int], omega_0: float, sigma_f: float) -> torch.T
     mask = radius <= 0.5
 
     r = radius * mask
-    r = ifftshift(r)
+    r = torch.fft.ifftshift(r)
     r[0, 0] = 1
 
     lg = torch.exp((-(r / omega_0).log().pow(2)) / (2 * sigma_f**2))

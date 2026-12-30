@@ -464,6 +464,13 @@ def imresize(
     return x
 
 
+def live_half_scale(img):
+    """Antialiased bicubic 0.5x resize without a float32 intermediate."""
+    for dim in (-2, -1):
+        img = resize_1d(img, dim, (img.size(dim) + 1) // 2, scale=0.5)
+    return img
+
+
 def imresize_uint8(img, *, scale=None, sizes=None):
     """Bicubic imresize on 0..255 samples, rounding after each separable pass.
 

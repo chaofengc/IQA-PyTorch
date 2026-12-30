@@ -46,7 +46,7 @@ For degenerate inputs, PyIQA uses uniform pooling when weights vanish and return
 
 LIVE BRISQUE uses zero-padded `filter2`. LIVE NIQE uses `imfilter` with replicated boundaries. The toolbox variants use Gaussian smoothing with replicated boundaries and count zero samples on the nonnegative side of the asymmetric distribution. LIVE excludes zeros from both sides. Small differences in the local mean can change these counts on nearly constant patches.
 
-The separable coefficients in [func_util.py](../pyiqa/archs/func_util.py) can be reproduced with the following MATLAB commands. Keep the order of summation and export each coefficient with `%.17g`. The internal toolbox function is version-specific.
+The separable coefficients in [nss_feature.py](../pyiqa/matlab_utils/nss_feature.py) can be reproduced with the following MATLAB commands. Keep the order of summation and export each coefficient with `%.17g`. The internal toolbox function is version-specific.
 
 ```matlab
 h = fspecial('gaussian', 7, 7/6);

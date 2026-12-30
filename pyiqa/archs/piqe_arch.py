@@ -13,8 +13,8 @@ This PyTorch implementation by: Chaofeng Chen (https://github.com/chaofengc)
 import torch
 import torch.nn.functional as F
 
+from pyiqa.matlab_utils.nss_feature import normalize_img_with_gauss
 from pyiqa.utils.color_util import to_y_channel
-from pyiqa.archs.func_util import normalize_img_with_gauss
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 

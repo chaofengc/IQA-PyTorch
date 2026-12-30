@@ -6,11 +6,10 @@ from zipfile import ZipFile
 import torch
 from torch import nn
 
-from pyiqa.matlab_utils import block_dct2, padded_blocks
+from pyiqa.matlab_utils import block_dct2, matlab_gray, padded_blocks
 from pyiqa.matlab_utils.nss_feature import coefficient_variation, ggd_ratio_table
 from pyiqa.matlab_utils.pyramid import gaussian_pyramid
 from pyiqa.utils.download_util import load_file_from_url
-from pyiqa.utils.color_util import matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 _URL = 'https://live.ece.utexas.edu/research/Quality/BLIINDS2_release.zip'

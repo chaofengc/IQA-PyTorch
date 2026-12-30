@@ -24,7 +24,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from pyiqa.utils.color_util import to_y_channel
+from pyiqa.matlab_utils.statistics import gradient_magnitude, preprocess_rgb, similarity
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 
@@ -44,46 +44,19 @@ def gmsd(
         - test_y_channel: bool, whether to use y channel on ycbcr.
     """
     if test_y_channel:
-        x = to_y_channel(x, 255)
-        y = to_y_channel(y, 255)
-        channels = 1
+        x = preprocess_rgb(x, True, 255)
+        y = preprocess_rgb(y, True, 255)
     else:
         x = x * 255.0
         y = y * 255.0
 
-    dx = (
-        (torch.Tensor([[1, 0, -1], [1, 0, -1], [1, 0, -1]]) / 3.0)
-        .unsqueeze(0)
-        .unsqueeze(0)
-        .repeat(channels, 1, 1, 1)
-        .to(x)
-    )
-    dy = (
-        (torch.Tensor([[1, 1, 1], [0, 0, 0], [-1, -1, -1]]) / 3.0)
-        .unsqueeze(0)
-        .unsqueeze(0)
-        .repeat(channels, 1, 1, 1)
-        .to(x)
-    )
-    aveKernel = torch.ones(channels, 1, 2, 2).to(x) / 4.0
-
-    Y1 = F.conv2d(x, aveKernel, stride=2, padding=0, groups=channels)
-    Y2 = F.conv2d(y, aveKernel, stride=2, padding=0, groups=channels)
-
-    IxY1 = F.conv2d(Y1, dx, stride=1, padding=1, groups=channels)
-    IyY1 = F.conv2d(Y1, dy, stride=1, padding=1, groups=channels)
-    gradientMap1 = torch.sqrt(IxY1**2 + IyY1**2 + 1e-12)
-
-    IxY2 = F.conv2d(Y2, dx, stride=1, padding=1, groups=channels)
-    IyY2 = F.conv2d(Y2, dy, stride=1, padding=1, groups=channels)
-    gradientMap2 = torch.sqrt(IxY2**2 + IyY2**2 + 1e-12)
-
-    quality_map = (2 * gradientMap1 * gradientMap2 + T) / (
-        gradientMap1**2 + gradientMap2**2 + T
-    )
-    score = torch.std(quality_map.view(quality_map.shape[0], -1), dim=1)
-
-    return score
+    # GMSD uses valid 2x2 windows and drops incomplete trailing blocks.
+    x = F.avg_pool2d(x, 2)
+    y = F.avg_pool2d(y, 2)
+    gx = gradient_magnitude(x, prewitt=True, eps=1e-12)
+    gy = gradient_magnitude(y, prewitt=True, eps=1e-12)
+    quality_map = similarity(gx, gy, T)
+    return quality_map.flatten(1).std(dim=1)
 
 
 @ARCH_REGISTRY.register()

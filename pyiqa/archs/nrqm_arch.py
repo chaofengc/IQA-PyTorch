@@ -10,49 +10,30 @@ This PyTorch implementation by: Chaofeng Chen (https://github.com/chaofengc)
 """
 
 import math
+
 import scipy.io
 import torch
-from torch import Tensor
 import torch.nn.functional as F
+from torch import Tensor
 
-from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.utils.color_util import matlab_gray, to_y_channel
-from pyiqa.utils.download_util import load_file_from_url
+from pyiqa.archs.arch_util import get_url_from_name
+from pyiqa.archs.niqe_arch import NIQE
+from pyiqa.archs.ssim_arch import ssim as ssim_func
 from pyiqa.matlab_utils import (
-    imresize,
-    fspecial,
     SCFpyr_PyTorch,
     dct2d,
     im2col,
-    ExactPadding2d,
+    imresize,
+    matlab_gray,
+    padded_blocks,
 )
-from pyiqa.archs.func_util import extract_2d_patches
-from pyiqa.archs.ssim_arch import ssim as ssim_func
-from pyiqa.archs.niqe_arch import NIQE
-from pyiqa.archs.arch_util import get_url_from_name
+from pyiqa.matlab_utils.nss_feature import coefficient_variation, ggd_moment_ratio
+from pyiqa.matlab_utils.pyramid import gaussian_pyramid
+from pyiqa.utils.color_util import to_y_channel
+from pyiqa.utils.download_util import load_file_from_url
+from pyiqa.utils.registry import ARCH_REGISTRY
 
 default_model_urls = {'url': get_url_from_name('NRQM_model.mat')}
-
-
-def get_gauss_pyramid(x: Tensor, scale: int = 2):
-    r"""Get gaussian pyramid images with gaussian kernel."""
-    pyr = [x]
-    kernel = fspecial(3, 0.5, x.shape[1]).to(x)
-    pad_func = ExactPadding2d(3, stride=1, mode='same')
-    for i in range(scale):
-        x = F.conv2d(pad_func(x), kernel, groups=x.shape[1])
-        x = x[:, :, 1::2, 1::2]
-        pyr.append(x)
-
-    return pyr
-
-
-def get_var_gen_gauss(x, eps=1e-7):
-    r"""Get mean and variance of input local patch."""
-    std = x.abs().std(dim=-1, unbiased=True)
-    mean = x.abs().mean(dim=-1)
-    rho = std / (mean + eps)
-    return rho
 
 
 def gamma_gen_gauss(x: Tensor, block_seg=1e4):
@@ -65,12 +46,7 @@ def gamma_gen_gauss(x: Tensor, block_seg=1e4):
     x = x.reshape(-1, x.shape[-1])
     eps = 1e-7
     gamma = torch.arange(0.03, 10 + 0.001, 0.001).to(x)
-    r_table = (
-        torch.lgamma(1.0 / gamma)
-        + torch.lgamma(3.0 / gamma)
-        - 2 * torch.lgamma(2.0 / gamma)
-    ).exp()
-    r_table = r_table.unsqueeze(0)
+    r_table = ggd_moment_ratio(gamma).unsqueeze(0)
 
     def absolute(temporary):
         # Subtractions own their storage; preserve subclass dispatch otherwise.
@@ -161,7 +137,7 @@ def coeff_var_dct(dct_img_block: torch.Tensor):
     r"""Gaussian var, mean features"""
     b, _, _, h, w = dct_img_block.shape
     dct_flatten = dct_img_block.reshape(b, -1, h * w)[:, :, 1:]
-    rho = get_var_gen_gauss(dct_flatten)
+    rho = coefficient_variation(dct_flatten)
     rho = torch.sort(rho, dim=-1)[0]
     return rho
 
@@ -180,7 +156,7 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
         ],
         dim=-1,
     ).squeeze(-2)
-    g1 = get_var_gen_gauss(feat1, eps)
+    g1 = coefficient_variation(feat1, eps)
 
     # oriented 2
     feat2 = torch.cat(
@@ -194,7 +170,7 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
         ],
         dim=-1,
     ).squeeze(-2)
-    g2 = get_var_gen_gauss(feat2, eps)
+    g2 = coefficient_variation(feat2, eps)
 
     # oriented 3
     feat3 = torch.cat(
@@ -206,7 +182,7 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
         ],
         dim=-1,
     ).squeeze(-2)
-    g3 = get_var_gen_gauss(feat3, eps)
+    g3 = coefficient_variation(feat3, eps)
 
     rho = torch.stack([g1, g2, g3], dim=-1).var(dim=-1)
     rho = torch.sort(rho, dim=-1)[0]
@@ -215,11 +191,7 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
 
 def block_dct(img: Tensor):
     r"""Get local frequency features"""
-    # blkproc completes partial 3x3 blocks at the bottom/right, then adds
-    # a two-pixel border on every side. Centered SAME padding shifts the grid.
-    h, w = img.shape[-2:]
-    img = F.pad(img, (2, 2 + (-w) % 3, 2, 2 + (-h) % 3))
-    img_blocks = extract_2d_patches(img, 7, 3, padding='none')
+    img_blocks = padded_blocks(img, 3, border=2).unsqueeze(2)
     count = img_blocks.shape[1]
     # MATLAB's inclusive 1:ceil(.1*n) and fix(.9*n):end are one-based.
     low_end = math.ceil(0.1 * count)
@@ -424,7 +396,7 @@ def nrqm(
     # crop image
     b, c, h, w = img.shape
     img = img.double()
-    img_pyr = get_gauss_pyramid(img / 255.0)
+    img_pyr = gaussian_pyramid(img / 255.0)
 
     # DCT features
     f1 = []

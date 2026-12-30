@@ -20,15 +20,14 @@ Refer to:
 
 """
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import numpy as np
 import torchvision.transforms.functional as tf
 
-from pyiqa.utils.color_util import matlab_gray
+from pyiqa.matlab_utils import ExactPadding2d, matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.matlab_utils import ExactPadding2d
 
 LAPLACIAN_FILTER = np.array(
     [

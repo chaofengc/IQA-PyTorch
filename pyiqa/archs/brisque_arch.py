@@ -10,20 +10,20 @@ Reference:
 
 """
 
-import scipy
 import numpy as np
+import scipy
 import torch
-from pyiqa.utils.color_util import matlab_gray
-from pyiqa.matlab_utils.nss_feature import compute_nss_features
-from .func_util import (
+
+from pyiqa.archs.arch_util import get_url_from_name
+from pyiqa.matlab_utils import live_half_scale, matlab_gray
+from pyiqa.matlab_utils.nss_feature import (
+    compute_nss_features,
     estimate_aggd_param,
     estimate_ggd_param,
-    live_half_scale,
     live_normalize,
 )
 from pyiqa.utils.download_util import load_file_from_url
 from pyiqa.utils.registry import ARCH_REGISTRY
-from pyiqa.archs.arch_util import get_url_from_name
 
 default_model_urls = {
     'url': get_url_from_name('brisque_svm_weights.pth'),
@@ -119,7 +119,7 @@ def natural_scene_statistics(
     for shift in shifts:
         shifted_luma_nrmlzd = torch.roll(luma_nrmlzd, shifts=shift, dims=(-2, -1))
         alpha, sigma_l, sigma_r = estimate_aggd_param(
-            luma_nrmlzd * shifted_luma_nrmlzd, return_sigma=True
+            luma_nrmlzd * shifted_luma_nrmlzd, return_sigma=True, include_zero=False
         )
         eta = (sigma_r - sigma_l) * torch.exp(
             torch.lgamma(2.0 / alpha)

@@ -308,6 +308,23 @@ def block_dct2(blocks):
     return basis @ blocks @ basis.T
 
 
+def diff_round(x: torch.Tensor) -> torch.Tensor:
+    r"""Differentiable round."""
+    return x - x.detach() + x.round()
+
+
+def matlab_gray(x):
+    """Convert normalized RGB or gray inputs to MATLAB uint8 luminance (0–255)."""
+    if x.shape[1] == 3:
+        weights = x.new_tensor([0.298936021293775, 0.587043074451121, 0.114020904255103])
+        x = ((x * 255) * weights.view(1, 3, 1, 1)).sum(dim=1, keepdim=True)
+    elif x.shape[1] == 1:
+        x = x * 255
+    else:
+        raise ValueError('Expected a grayscale or RGB image.')
+    return diff_round(x)
+
+
 def padded_blocks(x, size, border=0):
     """MATLAB blkproc with zero-padded partial blocks and optional halo."""
     h, w = x.shape[-2:]

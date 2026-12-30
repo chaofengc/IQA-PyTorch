@@ -3,9 +3,8 @@
 import torch
 from torch import nn
 
-from pyiqa.matlab_utils import block_dct2, imresize_uint8, padded_blocks
+from pyiqa.matlab_utils import block_dct2, imresize_uint8, matlab_gray, padded_blocks
 from pyiqa.matlab_utils.libsvm import DistortionSVM, load_mat_model
-from pyiqa.utils.color_util import matlab_gray
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 _URL = 'https://codeload.github.com/utlive/SSEQ/zip/21e98c951d2bc834388d86e18d0fb34f27b612e7'
