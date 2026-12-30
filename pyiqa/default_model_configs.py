@@ -194,6 +194,52 @@ DEFAULT_CONFIGS = OrderedDict(
             'metric_mode': 'FR',
             'score_range': '0, ~1',
         },
+        'iw_ssim': {
+            'metric_opts': {'type': 'IW_SSIM'},
+            'metric_mode': 'FR',
+            'score_range': '0, 1',
+        },
+        'iw_psnr': {
+            'metric_opts': {'type': 'IW_SSIM', 'psnr': True},
+            'metric_mode': 'FR',
+            'score_range': '~0, ~60',
+        },
+        'haarpsi': {
+            'metric_opts': {'type': 'HaarPSI'},
+            'metric_mode': 'FR',
+            'score_range': '0, 1',
+        },
+        'mdsi': {
+            'metric_opts': {'type': 'MDSI'},
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, 1',
+        },
+        'srsim': {
+            'metric_opts': {'type': 'SRSIM'},
+            'metric_mode': 'FR',
+            'score_range': '0, 1',
+        },
+        'vifp': {
+            'metric_opts': {'type': 'VIFp'},
+            'metric_mode': 'FR',
+            'score_range': '0, ~1',
+        },
+        'uqi': {
+            'metric_opts': {'type': 'UQI'},
+            'metric_mode': 'FR',
+            'score_range': '-1, 1',
+        },
+        'psnr_hvsm': {
+            'metric_opts': {'type': 'PSNR_HVS', 'masking': True},
+            'metric_mode': 'FR',
+            'score_range': '~0, ~60',
+        },
+        'psnr_hvs': {
+            'metric_opts': {'type': 'PSNR_HVS'},
+            'metric_mode': 'FR',
+            'score_range': '~0, ~60',
+        },
         'gmsd': {
             'metric_opts': {
                 'type': 'GMSD',
@@ -240,6 +286,24 @@ DEFAULT_CONFIGS = OrderedDict(
             'score_range': '0, ~',
         },
         # =============================================================
+        'sseq': {
+            'metric_opts': {'type': 'SSEQ'},
+            'metric_mode': 'NR',
+            'lower_better': True,
+            'score_range': '~0, ~100',
+        },
+        'bliinds2': {
+            'metric_opts': {'type': 'BLIINDS2'},
+            'metric_mode': 'NR',
+            'lower_better': True,
+            'score_range': '~0, ~100',
+        },
+        'diivine': {
+            'metric_opts': {'type': 'DIIVINE'},
+            'metric_mode': 'NR',
+            'lower_better': True,
+            'score_range': '~0, ~100',
+        },
         'piqe': {
             'metric_opts': {
                 'type': 'PIQE',

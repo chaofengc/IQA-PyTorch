@@ -296,3 +296,21 @@ def blockproc(
             num_block_h * num_block_w, b, *results.shape[1:]
         ).transpose(0, 1)
         return results
+
+
+def block_dct2(blocks):
+    """Orthonormal dct2 for batches of small square blocks using matrix products."""
+    n = blocks.size(-1)
+    k = torch.arange(n, dtype=torch.float64)
+    basis = torch.cos((math.pi / n) * k[:, None] * (k + 0.5)) * math.sqrt(2 / n)
+    basis[0] /= math.sqrt(2)
+    basis = basis.to(blocks)
+    return basis @ blocks @ basis.T
+
+
+def padded_blocks(x, size, border=0):
+    """MATLAB blkproc with zero-padded partial blocks and optional halo."""
+    h, w = x.shape[-2:]
+    x = F.pad(x, (border, border + (-w) % size, border, border + (-h) % size))
+    width = size + 2 * border
+    return x.unfold(2, width, size).unfold(3, width, size).flatten(1, 3)

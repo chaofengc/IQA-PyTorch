@@ -70,3 +70,24 @@ def compute_nss_features(luma_nrmlzd: torch.Tensor) -> torch.Tensor:
         features.extend((alpha, distmean, betal, betar))
 
     return torch.stack(features, dim=-1)
+
+
+def ggd_ratio_table(start):
+    """Moment ratios for generalized Gaussian shapes sampled every 0.001."""
+    g = torch.arange(start, 10001, dtype=torch.float64) / 1000
+    return ggd_moment_ratio(g).float()
+
+
+def ggd_moment_ratio(g):
+    """Ratio of the second moment to the squared absolute first moment."""
+    return _log_ggd_ratio(g).exp()
+
+
+def _log_ggd_ratio(g):
+    return torch.lgamma(1 / g) + torch.lgamma(3 / g) - 2 * torch.lgamma(2 / g)
+
+
+def coefficient_variation(x, eps=1e-7):
+    """Sample coefficient of variation of absolute DCT coefficients."""
+    magnitude = x.abs()
+    return magnitude.std(-1) / (magnitude.mean(-1) + eps)

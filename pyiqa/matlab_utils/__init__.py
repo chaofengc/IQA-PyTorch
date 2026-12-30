@@ -6,7 +6,7 @@ and return batched results.
 
 """
 
-from .resize import imresize
+from .resize import imresize, imresize_uint8
 from .functions import *
 from .scfpyr_util import SCFpyr_PyTorch
 from .padding import ExactPadding2d, exact_padding_2d, symm_pad
@@ -14,6 +14,9 @@ from .padding import ExactPadding2d, exact_padding_2d, symm_pad
 
 __all__ = [
     'imresize',
+    'imresize_uint8',
+    'block_dct2',
+    'padded_blocks',
     'fspecial',
     'SCFpyr_PyTorch',
     'imfilter',

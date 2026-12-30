@@ -26,6 +26,15 @@ print(pyiqa.list_models())
 | CW-SSIM                  | `cw_ssim`                                                              |                                                            | Higher is better |
 | PSNR                     | `psnr`, `psnry`                                                        | Color input, gray input (y channel)                        | Higher is better |
 | VIF                      | `vif`                                                                  |                                                            | Higher is better |
+| VIFp                     | `vifp`                                                                 | Pixel-domain VIF, minimum side 41 px                       | Higher is better |
+| IW-SSIM                  | `iw_ssim`                                                              | Information-weighted SSIM, minimum side 176 px             | Higher is better |
+| IW-PSNR                  | `iw_psnr`                                                              | Information-weighted PSNR, minimum side 176 px             | Higher is better |
+| HaarPSI                  | `haarpsi`                                                              | Haar wavelet similarity with optional subsampling          | Higher is better |
+| MDSI                     | `mdsi`                                                                 | Mean deviation similarity, default sum model               | Lower is better  |
+| SR-SIM                   | `srsim`                                                                | Spectral residual similarity, minimum side 16 px           | Higher is better |
+| UQI                      | `uqi`                                                                  | Universal quality index, 8 × 8 windows                     | Higher is better |
+| PSNR-HVS                 | `psnr_hvs`                                                             | DCT contrast sensitivity weighting                         | Higher is better |
+| PSNR-HVS-M               | `psnr_hvsm`                                                            | PSNR-HVS with contrast masking                             | Higher is better |
 | GMSD                     | `gmsd`                                                                 |                                                            | Lower is better  |
 | NLPD                     | `nlpd`                                                                 |                                                            | Lower is better  |
 | VSI                      | `vsi`                                                                  |                                                            | Higher is better |
@@ -59,6 +68,9 @@ print(pyiqa.list_models())
 | BRISQUE                      | `brisque`, `brisque_matlab`                                                                                         | No backward                                                                                  | Lower is better  |
 | ILNIQE                       | `ilniqe`                                                                                                            | No backward                                                                                  | Lower is better  |
 | NIQE                         | `niqe`, `niqe_matlab`                                                                                               | No backward                                                                                  | Lower is better  |
+| SSEQ                         | `sseq`                                                                                                               | Spatial and spectral entropy, no backward                                                    | Lower is better  |
+| BLIINDS-II                   | `bliinds2`                                                                                                           | DCT statistics, discrete prediction, no backward                                             | Lower is better  |
+| DIIVINE                      | `diivine`                                                                                                            | Steerable pyramid and distortion-specific regression, no backward                            | Lower is better  |
 | PIQE                         | `piqe`                                                                                                              | No backward                                                                                  | Lower is better  |
 <!-- </tr>
 </table> -->

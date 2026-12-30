@@ -462,3 +462,24 @@ def imresize(
     x = reshape_output(x, b, c)
     x = cast_output(x, dtype)
     return x
+
+
+def imresize_uint8(img, *, scale=None, sizes=None):
+    """Bicubic imresize on 0..255 samples, rounding after each separable pass.
+
+    Keep an explicit scale for odd dimensions. When given a target size,
+    MATLAB processes the smaller scale factor first.
+    """
+    b, c, h, w = img.shape
+    if (scale is None) == (sizes is None):
+        raise ValueError('Specify either scale or sizes.')
+    if sizes is None:
+        sizes = (math.ceil(h * scale), math.ceil(w * scale))
+        scales = (scale, scale)
+    else:
+        scales = (sizes[0] / h, sizes[1] / w)
+    img = img.reshape(b * c, 1, h, w)
+    for axis in sorted((-2, -1), key=scales.__getitem__):
+        img = resize_1d(img, axis, sizes[axis], scales[axis], matlab_coordinates=True)
+        img = (img - img.detach() + (img + 0.5).floor()).clamp(0, 255)
+    return img.reshape(b, c, *sizes)

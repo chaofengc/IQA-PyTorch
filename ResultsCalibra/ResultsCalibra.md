@@ -8,7 +8,7 @@ Each image column identifies a matching file in [ref_dir](./ref_dir/) and [dist_
 
 `Mean` averages all available image scores in the row. `MAE` gives the mean absolute error on each `(ours)` row using only images with both a reference and a PyIQA score. Both columns use the displayed four-decimal scores and round the result to five decimals.
 
-The [reference CSV](./results_official.csv) covers 29 metrics on the five TID2013 pairs and 21 on all four generated pairs. All 19 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. DISTS and LPIPS also have scores for all nine pairs. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
+The [reference CSV](./results_official.csv) covers 41 metrics on the five TID2013 pairs and 33 on all four generated pairs. All 31 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. DISTS and LPIPS also have scores for all nine pairs. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
 
 ### Selected results across all nine pairs
 
@@ -27,6 +27,25 @@ These absolute differences use the four-decimal scores in the summary. Compare e
 | MAD | 0.00706 | 0.0367 | [I06.bmp](./dist_dir/I06.bmp) |
 | SSIM | 0.00010 | 0.0004 | [I03.bmp](./dist_dir/I03.bmp) |
 | VSI | 0.00000 | 0.0000 | All tied |
+
+### MATLAB and PyIQA scores for 12 traditional metrics
+
+The first nine metrics use a reference image. The last three use only the distorted image. Each mean covers all nine cases. A zero MAE means the scores agree to four decimal places. See the [official scores](./results_official.csv) and [paired results](./calibration_summary.csv) for individual images.
+
+| Metric | MATLAB mean | PyIQA mean | MAE | Largest absolute error |
+| --- | ---: | ---: | ---: | ---: |
+| `iw_ssim` | 0.90316 | 0.90316 | 0.00000 | 0.0000 |
+| `iw_psnr` | 37.41629 | 37.41627 | 0.00002 | 0.0001 |
+| `haarpsi` | 0.73526 | 0.73526 | 0.00000 | 0.0000 |
+| `mdsi` | 0.31456 | 0.31456 | 0.00000 | 0.0000 |
+| `srsim` | 0.95402 | 0.95402 | 0.00000 | 0.0000 |
+| `vifp` | 0.66162 | 0.66161 | 0.00001 | 0.0001 |
+| `uqi` | 0.81358 | 0.81358 | 0.00000 | 0.0000 |
+| `psnr_hvs` | 33.63810 | 33.63810 | 0.00000 | 0.0000 |
+| `psnr_hvsm` | 39.49886 | 39.49886 | 0.00000 | 0.0000 |
+| `bliinds2` | 36.61111 | 36.61111 | 0.00000 | 0.0000 |
+| `diivine` | 26.72370 | 26.72269 | 0.00128 | 0.0094 |
+| `sseq` | 23.40708 | 23.40649 | 0.00168 | 0.0054 |
 
 ## Image pairs
 

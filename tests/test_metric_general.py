@@ -247,6 +247,9 @@ def test_cpu_gpu_consistency(metric_name):
         not in [
             'pi',
             'nrqm',
+            'bliinds2',  # The predictor selects a discrete score by argmin.
+            'sseq',  # Integer histograms and quantized image pyramid.
+            'diivine',  # Discrete bins and fitted shape lookup.
             'fid',
             'fgresq_pair',  # pair inference is not exposed as a scalar training loss
             'mad',

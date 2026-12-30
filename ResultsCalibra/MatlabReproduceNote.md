@@ -4,7 +4,7 @@ See [Results calibration](./ResultsCalibra.md) for the image pairs, scores and t
 
 ## Native MATLAB references
 
-All nine pairs were evaluated with MATLAB R2026b Update 4 on Apple silicon, with Image Processing Toolbox and Statistics and Machine Learning Toolbox. The 19 metrics below account for 171 scores in [results_official.csv](./results_official.csv). The CSV stores the full precision of the exported measurements. Only the [summary](./calibration_summary.csv) rounds to four decimals.
+All nine pairs were evaluated with MATLAB R2026b Update 4 on Apple silicon, with Image Processing Toolbox and Statistics and Machine Learning Toolbox. The 31 metrics below account for 279 scores in [results_official.csv](./results_official.csv). The CSV stores the full precision of the exported measurements. Only the [summary](./calibration_summary.csv) rounds to four decimals.
 
 Read each image with `imread`. Use the distorted image for no-reference metrics. For grayscale inputs, apply `rgb2gray` to uint8 RGB before conversion to double. Run packages with conflicting function names such as `computequality` on separate MATLAB paths.
 
@@ -23,6 +23,25 @@ Read each image with `imread`. Use the distorted image for no-reference metrics.
 | VIF | [UT LIVE vifvec](https://live.ece.utexas.edu/research/Quality/vifvec_release.zip) with matlabPyrTools on double grayscale. Match the capitalization of `vifsub_est_M` on case-sensitive systems. |
 | ILNIQE | [PolyU model and computequality](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip). Disable parallel processing and call `computequality(dist, v{1}, v{2}, v{4}, v{3})` with `v = templateModel`. Resize the uint8 RGB input before converting to double. |
 | Entropy and PSNR | Use MATLAB `entropy(rgb2gray(dist))` and `psnr(dist, ref)` on uint8 images. |
+| IW-SSIM and IW-PSNR | [Wang and Li](https://ece.uwaterloo.ca/~z70wang/research/iwssim/iwssim_iwpsnr.zip), first and third outputs of `iwssim(ref, dist)` on double grayscale. Use the MATLAB implementations of `corrDn` and `upConv` from matlabPyrTools. |
+| HaarPSI | [HaarPSI.m](https://www.math.uni-bremen.de/cda/HaarPSI/software/HaarPSI.m) on RGB with default subsampling. |
+| MDSI | [Nafchi, version 1](https://www.mathworks.com/matlabcentral/fileexchange/59809-mdsi-ref-dist-combmethod), `MDSI(ref, dist, 'sum')` on RGB. The argument order matters. |
+| SR-SIM | [Zhang and Li](https://cslinzhang.github.io/home/SR-SIM/Files/SR_SIM.m), `SR_SIM(ref, dist)` on RGB. |
+| VIFp | [UT LIVE pixel-domain VIF](https://live.ece.utexas.edu/research/Quality/vifp_release.zip), `vifp_mscale(ref, dist)` on double grayscale. |
+| UQI | [Wang and Bovik](https://ece.uwaterloo.ca/~z70wang/research/quality_index/img_qi.m), `img_qi(ref, dist)` on double grayscale. |
+| PSNR-HVS-M and PSNR-HVS | [Ponomarenko](https://www.ponomarenko.info/psnrhvsm.m), first and second outputs of `psnrhvsm(ref, dist, 8)` on double grayscale. |
+| SSEQ | [UT LIVE](https://github.com/utlive/SSEQ/tree/21e98c951d2bc834388d86e18d0fb34f27b612e7), `SSQA_by_f(feature_extract(dist, 3))` on uint8 RGB. Preserve uint8 rounding at both passes of each resize. |
+| BLIINDS-II | [UT LIVE](https://live.ece.utexas.edu/research/Quality/BLIINDS2_release.zip), `f = bliinds2_feature_extraction(dist)` on double grayscale followed by `bliinds_prediction(f(:)')`. The shipped predictor uses a score grid offset by one unit. |
+| DIIVINE | [Moorthy and Bovik](https://live.ece.utexas.edu/research/quality/DIIVINE_release.zip), `divine_feature_extract(dist)` on double grayscale with matlabPyrTools followed by `divine_overall_quality`. |
+
+### Compatibility and model files
+
+For BLIINDS-II and SSEQ, replace the retired `blkproc` with `blockproc` using zero padding, `PadPartialBlocks=true`, `TrimBorder=false` and the original border size. Pass the block's `data` field to each function. For DIIVINE, match the case of `pyrBand`. To use LIBSVM 3.25 with the old model, insert an empty `sv_indices` field after `Label` in all six structs and request the third output of `svmpredict` in the regression loop. SSEQ also uses LIBSVM 3.25.
+
+PyIQA caches the three original NR release archives on first use. For offline inference, pass `pretrained_model_path` with the release ZIP, or the extracted `model.mat` (SSEQ) or `data_live_trained.mat` (DIIVINE). No MATLAB installation is needed for PyIQA. On MPS, IW-SSIM, IW-PSNR and DIIVINE perform the eigendecomposition of the small covariance matrices on CPU. The patches and image maps stay on the selected device.
+
+For degenerate inputs, PyIQA uses uniform pooling when weights vanish and returns one for an identical flat VIFp pair, zero for a different image with a flat reference. IW-SSIM clamps negative scale scores to zero for real-valued pooling. See [third-party notices](../THIRD_PARTY_NOTICES.md) for reference software terms.
+
 ## Local normalization in BRISQUE and NIQE
 
 LIVE BRISQUE uses zero-padded `filter2`. LIVE NIQE uses `imfilter` with replicated boundaries. The toolbox variants use Gaussian smoothing with replicated boundaries and count zero samples on the nonnegative side of the asymmetric distribution. LIVE excludes zeros from both sides. Small differences in the local mean can change these counts on nearly constant patches.
