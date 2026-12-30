@@ -146,16 +146,15 @@ class InceptionV3(nn.Module):
             param.requires_grad = requires_grad
 
     def forward(self, inp, resize_input=False, normalize_input=False):
-        """Get Inception feature maps
-        Parameters
-        ----------
-        inp : torch.autograd.Variable
-            Input tensor of shape Bx3xHxW. Values are expected to be in
-            range (0, 1)
-        Returns
-        -------
-        List of torch.autograd.Variable, corresponding to the selected output
-        block, sorted ascending by index
+        """Extract feature maps from the selected Inception blocks.
+
+        Args:
+            inp: RGB tensor of shape ``(B, 3, H, W)`` with values in [0, 1].
+            resize_input: Resize each image to the Inception input resolution.
+            normalize_input: Rescale the input to the range [-1, 1].
+
+        Returns:
+            List of feature tensors in ascending block order.
         """
         outp = []
         x = inp

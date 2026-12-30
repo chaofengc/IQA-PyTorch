@@ -1,5 +1,6 @@
-Metric implements
-============
+Metric implementations
+======================
+
 .. toctree::
    :maxdepth: 3
 

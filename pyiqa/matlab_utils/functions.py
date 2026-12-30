@@ -125,17 +125,18 @@ def dct2d(x, norm='ortho'):
 
 
 def fitweibull(x, iters=50, eps=1e-2):
-    """Simulate wblfit function in matlab.
+    """Fit a two-parameter Weibull distribution by maximum likelihood.
 
-    ref: https://github.com/mlosch/python-weibullfit/blob/master/weibull/backend_pytorch.py
+    Based on the `PyTorch Weibull fitting implementation
+    <https://github.com/mlosch/python-weibullfit/blob/master/weibull/backend_pytorch.py>`_.
 
-    Fits a 2-parameter Weibull distribution to the given data using maximum-likelihood estimation.
-    :param x (tensor): (B, N), batch of samples from an (unknown) distribution. Each value must satisfy x > 0.
-    :param iters: Maximum number of iterations
-    :param eps: Stopping criterion. Fit is stopped ff the change within two iterations is smaller than eps.
-    :param use_cuda: Use gpu
-    :return: Tuple (Shape, Scale) which can be (NaN, NaN) if a fit is impossible.
-        Impossible fits may be due to 0-values in x.
+    Args:
+        x: Batch of positive samples with shape ``(B, N)``.
+        iters: Maximum number of iterations.
+        eps: Convergence tolerance for the shape estimate.
+
+    Returns:
+        Shape and scale estimates. Zero-valued samples can produce NaNs.
     """
     ln_x = torch.log(x)
     k = 1.2 / torch.std(ln_x, dim=1, keepdim=True)

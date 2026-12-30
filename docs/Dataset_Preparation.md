@@ -1,21 +1,37 @@
 # Dataset preparation
 
-This guide describes the dataset adapters used by pyiqa's training and
-evaluation utilities. It does not distribute source image datasets; download
-them from the dataset owners and follow their licenses and terms of use.
+Check the original owner's license and usage terms before downloading images. The collection is intended for academic, research and educational use.
 
-- [Dataset Preparation](#dataset-preparation)
-  - [Supported Datasets](#supported-datasets)
-  - [Resources](#resources)
-  - [Interface of Dataloader](#interface-of-dataloader)
-  - [Specific Datasets and Dataloader](#specific-datasets-and-dataloader)
-  - [Test Dataloader](#test-dataloader)
+## Load a dataset
+
+Inspect the available configurations and expected paths without downloading any files.
+
+```python
+import pyiqa
+
+print(sorted(pyiqa.get_dataset_info()))
+print(pyiqa.get_dataset_info('csiq'))
+```
+
+The following example can download metadata and the CSIQ image archive. To reuse local files, place `CSIQ/dst_imgs`, `CSIQ/src_imgs` and `meta_info/meta_info_CSIQDataset.csv` under the same `data_root`. The loader checks for the target directory before downloading images. If it already exists, check that it contains the files named in the metadata.
+
+```python
+import pyiqa
+
+dataset = pyiqa.load_dataset('csiq', data_root='./datasets', phase='test')
+sample = dataset[0]
+psnr = pyiqa.create_metric('psnr', device='cpu')
+score = psnr(sample['img'].unsqueeze(0), sample['ref_img'].unsqueeze(0))
+print(sample['img_path'], score.item(), sample['mos_label'].item())
+```
+
+The sample contains unbatched images. The last value is a subjective label, which can use a different scale and direction from the predicted score. For CSIQ the default configuration uses all rows. See the split instructions below to select a subset.
 
 ## Supported Datasets
 
 The following datasets can be loaded after downloading and arranging their
 files as expected by the corresponding configuration (see the example
-[benchmark options](../options/example_benchmark_data_opts.yml)):
+[benchmark options](https://github.com/chaofengc/IQA-PyTorch/blob/main/options/example_benchmark_data_opts.yml)):
 
 | FR Dataset | Description | NR Dataset       | Description        |
 | ---------- | ----------- | ---------------- | ------------------ |
@@ -33,8 +49,8 @@ Please see more details at [Awesome Image Quality Assessment](https://github.com
 
 ## Resources
 
-Here are some other resources to download the dataset:
-- [**Our huggingface archive 🤗**](https://huggingface.co/datasets/chaofengc/IQA-Toolbox-Datasets/tree/main)
+For manual preparation, use the following resources.
+- [Image archives](https://huggingface.co/datasets/chaofengc/IQA-PyTorch-Datasets/tree/main) and [metadata](https://huggingface.co/datasets/chaofengc/IQA-PyTorch-Datasets-metainfo)
 - [**Waterloo Bayesian IQA project**](http://ivc.uwaterloo.ca/research/bayesianIQA/). [ [IQA-Dataset](https://github.com/icbcbicc/IQA-Dataset) | [download links](http://ivc.uwaterloo.ca/database/IQADataset) ]
 
 ## Interface of Dataloader
@@ -54,44 +70,34 @@ main options include:
       indices. When omitted, split metadata or the complete dataset is used.
     - `split_index` (optional): split name or index selected from the metadata
       or split file.
-    - `dmos_max` (optional): convert DMOS to MOS using
-      `mos = dmos_max - dmos` for datasets that require it.
-    - `phase`: dataset phase, typically `train`, `val`, or `test`.
+    - `phase` selects `train`, `val` or `test`.
 
-The above interface requires `meta_info_file` to provide dataset metadata and,
-optionally, split labels. The delimiter must match the selected dataset
-configuration; some metadata files use tabs despite having a `.csv` extension.
-Typical columns are:
+### Prepare metadata
 
-- NR datasets: image name, MOS/DMOS, optional standard deviation, optional
-  split name.
-- FR datasets: reference image name, distorted image name, MOS/DMOS, optional
-  standard deviation, optional split name.
+The general adapters read comma-separated files with a header row. Column order matters. Put the target filename and label first for NR data. For FR data, put the reference filename before those two columns. Paths are relative to the configured image directories.
 
-For example, an NR metadata row may look like:
+An NR file with a named split can look like this.
 
 ```text
-100.bmp    32.56107532210109    19.12472638223644    official_split
+image,mos,official_split
+100.bmp,32.56,train
+101.bmp,41.20,test
 ```
 
-An FR metadata row may look like:
+An FR file with a numbered split can look like this.
 
 ```text
-I01.bmp    I01_01_1.bmp    5.51429    0.13013    official_split
+reference,target,dmos,ratio802_seed123_split_01
+I01.bmp,I01_01_1.bmp,5.51,train
+I02.bmp,I02_01_1.bmp,3.14,test
 ```
 
-The provided `train/val/test` splits follow these principles:
+### Select a split
 
-- For datasets which has official splits, we follow their splits.
-- For official split which has no `val` part, e.g., AVA dataset, we random separate 5% from training data as validation.
-- For small datasets which requires n-split results, we use `train:val=8:2`  ratio.
-- All random seeds are set to `123` when needed.
+With the general adapters, `phase='test'` alone leaves all rows in place when no split is configured. Check the CSV header and the dataset defaults before reporting a test score.
 
-Split names use the following conventions:
-
-- The official split is saved in a column named `official_split`.
-- [if necessary] Ten random splits are generated and stored using the format `ratio[split_ratio]_seed[seed number]_split[split index:02d]`. For example, for a split ratio of `train/val/test=8:0:2`, a seed number of 123, and the first split, the entry would be `ratio802_seed123_split01`.
-- You can also use other custom split names, such as the `ILGnet_split` for the AVA dataset.
+- For a named column, pass `split_index='official_split', phase='test'` to keep rows marked `test`.
+- For a numbered column, `split_index=1, split_ratio='802', phase='test'` selects the test rows of `ratio802_seed123_split_01`. The digits refer to train, validation and test in that order. The loader selects an existing column and does not generate a new split.
 
 ### Using separate split file
 
@@ -110,7 +116,7 @@ split_file = {
 ```
 
 Example split files for common public datasets are generated by scripts in
-the repository's [`scripts/`](../scripts/) directory.
+the repository's [`scripts/`](https://github.com/chaofengc/IQA-PyTorch/tree/main/scripts/) directory.
 
 ## Specific Datasets and Dataloader
 

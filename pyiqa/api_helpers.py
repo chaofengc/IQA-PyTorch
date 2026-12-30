@@ -3,6 +3,7 @@
 import fnmatch
 import re
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
+from pyiqa.metric_info import INPUT_TYPES, metric_capabilities
 import yaml
 import os
 
@@ -39,7 +40,15 @@ def _natural_key(string_):
     return [int(s) if s.isdigit() else s for s in re.split(r'(\d+)', string_.lower())]
 
 
-def list_models(metric_mode=None, filter='', exclude_filters=''):
+def list_models(
+    metric_mode=None,
+    filter='',
+    exclude_filters='',
+    *,
+    differentiable=None,
+    supports_batch=None,
+    input_type=None,
+):
     """Return available metric names in natural alphanumeric order.
 
     Args:
@@ -49,6 +58,12 @@ def list_models(metric_mode=None, filter='', exclude_filters=''):
             Multiple patterns are combined.
         exclude_filters (str or sequence[str]): Wildcard(s) removed from the
             selected results after inclusion filtering.
+        differentiable (bool, optional): Filter by target-image gradient support.
+        supports_batch (bool, optional): Filter by image batch support.
+        input_type (str, optional): One of ``image``, ``image_pair``, ``image_text``,
+            ``comparison``, ``folder`` or ``folder_pair``.
+
+    Explicit boolean filters exclude unknown and inapplicable values.
 
     Returns:
         list[str]: Matching metric names, sorted naturally (for example,
@@ -82,7 +97,24 @@ def list_models(metric_mode=None, filter='', exclude_filters=''):
             exclude_models = fnmatch.filter(models, xf)  # exclude these models
             if len(exclude_models):
                 models = set(models).difference(exclude_models)
-    return list(sorted(models, key=_natural_key))
+    if input_type is not None and input_type not in INPUT_TYPES:
+        raise ValueError(f'input_type must be one of {INPUT_TYPES}')
+    filters = {
+        'differentiable': differentiable,
+        'supports_batch': supports_batch,
+        'input_type': input_type,
+    }
+    for key in ('differentiable', 'supports_batch'):
+        if filters[key] is not None and not isinstance(filters[key], bool):
+            raise TypeError(f'{key} must be a boolean or None')
+    active = {k: v for k, v in filters.items() if v is not None}
+    if active:
+        models = [
+            name
+            for name in models
+            if active.items() <= metric_capabilities(name).items()
+        ]
+    return sorted(models, key=_natural_key)
 
 
 def get_dataset_info(dataset_name=None):

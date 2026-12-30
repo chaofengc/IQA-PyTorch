@@ -1,13 +1,18 @@
 r"""NIQE and ILNIQE Metrics
+
 NIQE Metric
+
     Created by: https://github.com/xinntao/BasicSR/blob/5668ba75eb8a77e8d2dd46746a36fee0fbb0fdcd/basicsr/metrics/niqe.py
     Modified by: Jiadi Mo (https://github.com/JiadiMo)
     Reference:
+
         MATLAB codes: http://live.ece.utexas.edu/research/quality/niqe_release.zip
 
 ILNIQE Metric
+
     Created by: Chaofeng Chen (https://github.com/chaofengc)
     Reference:
+
         - Python codes: https://github.com/IceClear/IL-NIQE/blob/master/IL-NIQE.py
         - Matlab codes: https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip
 """
@@ -534,10 +539,12 @@ class NIQE(torch.nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         r"""Computation of NIQE metric.
-        Input:
+
+        Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
-        Output:
-            score (tensor): results of ilniqe metric, should be a positive real number. Shape :math:`(N, 1)`.
+
+        Returns:
+            Tensor of quality scores with shape ``(N, 1)``.
         """
         score = calculate_niqe(
             x,
@@ -600,10 +607,12 @@ class ILNIQE(torch.nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         r"""Computation of NIQE metric.
-        Input:
+
+        Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
-        Output:
-            score (tensor): results of ilniqe metric, should be a positive real number. Shape :math:`(N, 1)`.
+
+        Returns:
+            Tensor of quality scores with shape ``(N, 1)``.
         """
         assert x.shape[1] == 3, 'ILNIQE only support input image with 3 channels'
         score = calculate_ilniqe(

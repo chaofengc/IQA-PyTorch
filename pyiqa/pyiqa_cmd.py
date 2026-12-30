@@ -12,6 +12,7 @@ import numpy as np
 from pyiqa.api_helpers import create_metric, list_models
 from pyiqa.cli_inference import evaluate_images
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
+from pyiqa.metric_info import get_metric_info
 from pyiqa.utils.img_util import image_paths
 
 
@@ -27,9 +28,11 @@ def _parse_args(argv, demo):
     parser.add_argument(
         '-v', '--verbose', action='store_true', help='Print per-image scores'
     )
-    parser.add_argument(
-        '-ls', '--list_models', action='store_true', help='List metrics'
+    query = parser.add_mutually_exclusive_group()
+    query.add_argument(
+        '--info', metavar='METRIC', help='Print default metric information as JSON'
     )
+    query.add_argument('-ls', '--list_models', action='store_true', help='List metrics')
     parser.add_argument(
         '--isc_splits', type=int, default=10, help='Inception Score splits'
     )
@@ -59,6 +62,10 @@ def _parse_args(argv, demo):
         parser.add_argument('--save_file', type=Path, help='Legacy filename,score CSV')
 
     args = parser.parse_args(argv)
+    if args.info is not None:
+        if args.info not in DEFAULT_CONFIGS:
+            parser.error(f'Unknown metric: {args.info}')
+        return parser, args
     if args.list_models:
         return parser, args
     if args.metric_name and args.metric:
@@ -192,6 +199,9 @@ def _save(path, targets, refs, scores, summary):
 def main(argv=None, *, demo=False):
     """Evaluate metrics from files or directories, including the legacy demo CLI."""
     parser, args = _parse_args(argv, demo)
+    if args.info is not None:
+        print(json.dumps(get_metric_info(args.info), indent=2, ensure_ascii=False))
+        return
     if args.list_models:
         pprint(list_models(), compact=True)
         return

@@ -80,6 +80,9 @@ Run the installed `pyiqa` command or use `python -m pyiqa.pyiqa_cmd` from a chec
 # list all available metrics
 pyiqa -ls
 
+# inspect a metric without downloading weights
+pyiqa --info lpips
+
 # Evaluate multiple metrics on the included images
 pyiqa psnr ssim entropy -t ResultsCalibra/dist_dir -r ResultsCalibra/ref_dir --batch-size 4 -o scores.json
 
@@ -122,8 +125,10 @@ each metric. Use `--device` to select a device such as `cpu`, `cuda`, or `mps`.
 import pyiqa
 import torch
 
-# list all available metrics
-print(pyiqa.list_models())
+# inspect defaults and find batched losses without loading models
+print(pyiqa.get_metric_info('lpips'))
+print(pyiqa.list_models(metric_mode='NR', differentiable=True, supports_batch=True))
+print(pyiqa.list_models(input_type='folder_pair'))
 
 device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
@@ -149,7 +154,9 @@ score = fid_metric('./ResultsCalibra/dist_dir/', dataset_name="FFHQ", dataset_re
 
 #### Use as loss functions
 
-Note that gradient propagation is disabled by default. Set `as_loss=True` to enable it as a loss function. **Not all metrics support backpropagation, please refer to [Model Cards](docs/ModelCard.md) and be sure that you are using it in a `lower_better` way.**
+Gradients are disabled by default. Set `as_loss=True` for metrics that support
+target-image gradients. Check the [metric reference](docs/metric_reference.md)
+for batch support, size constraints and score direction before choosing a loss.
 ```python
 lpips_loss = pyiqa.create_metric('lpips', device=device, as_loss=True)
 
