@@ -70,13 +70,17 @@ pip install -e .          # or: pip install -e ".[dev]" to also get pytest/ruff/
 
 ### Basic Usage 
 
-You can simply use the package with commandline interface. 
+Run the installed `pyiqa` command or use `python -m pyiqa.pyiqa_cmd` from a checkout.
+
 ```bash
 # list all available metrics
 pyiqa -ls
 
-# test with default settings
-pyiqa [metric_name(s)] -t [image_path or dir] -r [image_path or dir] --device [cuda or cpu] --verbose
+# Evaluate multiple metrics on the included images
+pyiqa psnr ssim entropy -t ResultsCalibra/dist_dir -r ResultsCalibra/ref_dir --batch-size 4 -o scores.json
+
+# Load one model at a time with two image loader workers
+pyiqa musiq niqe -t images/ --sequential --num-workers 2 -o scores.csv
 
 # Compare two sets of images with DINOv2 features
 pyiqa fid_dinov2 -t generated/ -r reference/ --device cpu
@@ -87,6 +91,24 @@ Their image counts can differ. If the same command also requests a paired
 metric such as `psnr`, both folders must contain the same relative image paths,
 including extensions and subdirectories. The CLI reports missing and extra paths
 before loading models. Two explicitly specified files can have different names.
+
+#### Batching and output
+
+Image metrics share decoded inputs by default. Use `--sequential` to load one
+metric at a time when model memory is limited. This reads the images again for
+each metric. Use `--device` to select a device such as `cpu`, `cuda`, or `mps`.
+
+- `--batch-size` defaults to 1 for image metrics. Within each batch, the loader
+  groups matching shapes without resizing or padding and restores sorted path
+  order in the results. Use 1 for metrics that only support single images.
+- `--num-workers` defaults to 0 for image metrics, which decodes images in the
+  main process. FID and Inception Score keep their own loader defaults unless
+  you explicitly set these options.
+- `--verbose` prints per-image scores. `--output` always saves individual scores
+  and summaries. JSON contains an `images` list and a `summary` object. CSV uses
+  `metric,target,reference,statistic,value` columns with separate summary rows.
+  Non-finite scores appear as JSON `null` or empty CSV values. Folder metrics
+  only produce summary values.
 
 ### Advanced Usage with Codes
 
@@ -150,7 +172,10 @@ iqa_metric.load_weights('path/to/weights.pth', weight_keys='params')
 
 #### Example test script
 
-Example test script with input directory/images and reference directory/images. 
+The demo uses the same evaluator. Its `--save_file` option preserves the original
+headerless filename and score CSV for one image metric. Use `--output` for the
+structured formats above.
+
 ```bash
 # example for FR metric with dirs
 python inference_iqa.py -m lpips -t ./ResultsCalibra/dist_dir -r ./ResultsCalibra/ref_dir

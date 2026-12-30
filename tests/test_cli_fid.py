@@ -4,6 +4,8 @@ import sys
 from unittest.mock import Mock
 
 import pytest
+import torch
+from PIL import Image
 
 from pyiqa import pyiqa_cmd
 
@@ -14,8 +16,8 @@ def folders(tmp_path):
     target.mkdir()
     ref.mkdir()
     for folder in (target, ref):
-        for name in ('a.png', 'b.png'):
-            (folder / name).touch()
+        for i, name in enumerate(('a.png', 'b.png')):
+            Image.new('L', (8, 8), i).save(folder / name)
     return target, ref
 
 
@@ -41,7 +43,7 @@ def test_fid_with_different_folder_sizes(extra_metric, folders, monkeypatch):
     if extra_metric:
         mode = 'FR' if extra_metric == 'psnr' else 'NR'
         metrics[extra_metric] = Mock(metric_mode=mode)
-        metrics[extra_metric].return_value.item.return_value = 1.0
+        metrics[extra_metric].return_value = torch.ones(1)
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', lambda name, device: metrics[name])
     monkeypatch.setattr(
         sys, 'argv', ['pyiqa', *metrics, '-t', str(target), '-r', str(ref)]
@@ -69,7 +71,7 @@ def test_mismatched_relative_paths(folders, monkeypatch, capsys, demo):
     (ref / 'a.png').rename(ref / 'nested/a.png')
     entry = inference_iqa if demo else pyiqa_cmd
     metric = Mock(metric_mode='FR')
-    monkeypatch.setattr(entry, 'create_metric', Mock(return_value=metric))
+    monkeypatch.setattr(pyiqa_cmd, 'create_metric', Mock(return_value=metric))
     args = ['inference_iqa.py', '-m'] if demo else ['pyiqa']
     monkeypatch.setattr(sys, 'argv', args + ['psnr', '-t', str(target), '-r', str(ref)])
     with pytest.raises(SystemExit, match='2'):
@@ -84,18 +86,19 @@ def test_nested_pairs_with_repeated_names(folders, monkeypatch):
     target, ref = folders
     for folder in folders:
         (folder / 'nested').mkdir()
-        (folder / 'nested/a.png').touch()
+        Image.new('L', (8, 8), 2).save(folder / 'nested/a.png')
     metric = Mock(metric_mode='FR')
-    metric.return_value.item.return_value = 1.0
+    metric.return_value = torch.ones(1)
     monkeypatch.setattr(pyiqa_cmd, 'create_metric', Mock(return_value=metric))
     monkeypatch.setattr(
         sys, 'argv', ['pyiqa', 'psnr', '-t', str(target), '-r', str(ref)]
     )
     pyiqa_cmd.main()
-    assert [call.args for call in metric.call_args_list] == [
-        (str(target / name), str(ref / name))
-        for name in ('a.png', 'b.png', 'nested/a.png')
-    ]
+    assert metric.call_count == 3
+    for i, call in enumerate(metric.call_args_list):
+        target_batch, ref_batch = call.args
+        torch.testing.assert_close(target_batch, ref_batch)
+        assert target_batch[0, 0, 0, 0].item() == pytest.approx(i / 255)
 
 
 @pytest.mark.parametrize('flag', ['--devcie', '--dev'])
