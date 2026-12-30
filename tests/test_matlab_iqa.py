@@ -90,7 +90,6 @@ def test_identical_and_flat_inputs(name, expected):
 
 
 @pytest.mark.calibration
-@pytest.mark.skipif(not torch.backends.mps.is_available(), reason='MPS unavailable')
 @pytest.mark.parametrize(
     'name',
     [
@@ -108,7 +107,13 @@ def test_identical_and_flat_inputs(name, expected):
         'diivine',
     ],
 )
-def test_matlab_mps_batch(name):
+def test_matlab_batch(name):
+    if torch.cuda.is_available():
+        device = 'cuda'
+    elif torch.backends.mps.is_available():
+        device = 'mps'
+    else:
+        device = 'cpu'
     root = Path(__file__).resolve().parents[1] / 'ResultsCalibra'
     with (root / 'results_official.csv').open() as file:
         row = next(r for r in csv.DictReader(file) if r['Method'] == name)
@@ -117,8 +122,8 @@ def test_matlab_mps_batch(name):
         torch.stack([imread2tensor(str(root / folder / f)) for f in files])
         for folder in ('dist_dir', 'ref_dir')
     ]
-    score = pyiqa.create_metric(name, device='mps')(dist, ref)
-    assert score.device.type == 'mps'
+    score = pyiqa.create_metric(name, device=device)(dist, ref)
+    assert score.device.type == device
     expected = torch.tensor([float(row[f]) for f in files])
     atol = {'sseq': 0.01, 'diivine': 0.05}.get(name, 0.0005)
     torch.testing.assert_close(score.cpu(), expected, atol=atol, rtol=0)
