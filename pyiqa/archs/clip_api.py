@@ -1,7 +1,8 @@
-"""Local CLIP preprocessing, tokenizer, model-loading, and inference API. The tokenizer and vocabulary are distributed under the OpenAI CLIP MIT license noted below."""
+"""Local CLIP preprocessing, tokenization, model loading, and inference.
 
-# CLIP tokenizer implementation and vocabulary are distributed under the
-# OpenAI CLIP MIT license in LICENSE-OpenAI-CLIP.
+The tokenizer and vocabulary use the OpenAI CLIP MIT license in THIRD_PARTY_NOTICES.md.
+"""
+
 import gzip
 import html
 import os

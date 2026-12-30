@@ -8,7 +8,7 @@ description = "PyTorch Toolbox for Image Quality Assessment"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "PolyForm-Noncommercial-1.0.0"
-license-files = ["LICENSE", "LICENSE-S-Lab", "LICENSE-OpenAI-CLIP", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [
     { name = "Chaofeng Chen", email = "chaofenghust@gmail.com" },
 ]

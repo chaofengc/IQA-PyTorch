@@ -1,10 +1,7 @@
 # Third-party notices
 
-Parts of pyiqa are adapted from the projects below. Their licences ask that these
-notices be kept with copies of that code. This list covers only code that is
-present in this repository. Model weights are distributed separately, and the
-OpenAI CLIP and S-Lab notices are already in `LICENSE-OpenAI-CLIP` and
-`LICENSE-S-Lab`.
+This file collects the licence terms and attributions for third-party code
+and assets included in PyIQA. Model weights are distributed separately.
 
 ## Apache License 2.0
 
@@ -126,6 +123,16 @@ Used in: `pyiqa/archs/q_align/modeling_attn_mask_utils.py`, `pyiqa/archs/qrealig
 
 Each project below is under the MIT License with the copyright line shown:
 
+### OpenAI CLIP
+
+<https://github.com/openai/CLIP>
+
+Copyright (c) 2021 OpenAI
+
+License: MIT License
+
+Used in: `pyiqa/archs/clip_api.py`, `pyiqa/archs/clip_model.py`, `pyiqa/archs/afineclip_model.py` and `pyiqa/archs/bpe_simple_vocab_16e6.txt.gz`
+
 ### DISTS
 
 <https://github.com/dingkeyan93/DISTS>
@@ -236,6 +243,46 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## NTU S-Lab
+
+```text
+S-Lab License 1.0
+
+Copyright 2022 S-Lab
+
+Redistribution and use for non-commercial purpose in source and
+binary forms, with or without modification, are permitted provided
+that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+In the event that redistribution and/or use for commercial purpose in
+source or binary forms, with or without modification is required,
+please contact the contributor(s) of the work.
 ```
 
 ## BSD 2-Clause License
