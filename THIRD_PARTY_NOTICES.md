@@ -163,6 +163,26 @@ License: MIT License
 
 Used in: `pyiqa/archs/nova_arch.py`
 
+### LAR-IQA
+
+<https://github.com/nasimjamshidi/LAR-IQA>
+
+No copyright line is stated in the project.
+
+License: MIT License (source code only; the pretrained weights are not covered)
+
+Used in: `pyiqa/archs/lar_iqa_arch.py`
+
+### efficient-kan
+
+<https://github.com/Blealtan/efficient-kan>
+
+Copyright (c) 2024 Huanqi Cao
+
+License: MIT License
+
+Used in: `pyiqa/archs/lar_iqa_arch.py`
+
 ### IQA-optimization (IQA_pytorch)
 
 <https://github.com/dingkeyan93/IQA-optimization>

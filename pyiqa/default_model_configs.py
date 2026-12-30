@@ -896,6 +896,22 @@ DEFAULT_CONFIGS = OrderedDict(
             'metric_mode': 'FR',
             'score_range': '0, ~',
         },
+        'lar_iqa': {
+            'metric_opts': {
+                'type': 'LARIQA',
+                'head': 'kan',
+            },
+            'metric_mode': 'NR',
+            'score_range': '~0, ~1',
+        },
+        'lar_iqa-mlp': {
+            'metric_opts': {
+                'type': 'LARIQA',
+                'head': 'mlp',
+            },
+            'metric_mode': 'NR',
+            'score_range': '~0, ~1',
+        },
         'maclip': {
             'metric_opts': {
                 'type': 'MACLIP',
