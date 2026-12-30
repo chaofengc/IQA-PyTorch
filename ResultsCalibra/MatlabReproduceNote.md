@@ -4,7 +4,7 @@ See [Results calibration](./ResultsCalibra.md) for the image pairs, scores and t
 
 ## Native MATLAB references
 
-All nine pairs were evaluated with MATLAB R2026b Update 4 on Apple silicon, with Image Processing Toolbox and Statistics and Machine Learning Toolbox. The 31 metrics below account for 279 scores in [results_official.csv](./results_official.csv). The CSV stores the full precision of the exported measurements. Only the [summary](./calibration_summary.csv) rounds to four decimals.
+All nine pairs were evaluated with MATLAB R2026b Update 4 on Apple silicon, with Image Processing Toolbox and Statistics and Machine Learning Toolbox. The 32 metrics below account for 288 scores in [results_official.csv](./results_official.csv). The CSV stores the full precision of the exported measurements. Only the [summary](./calibration_summary.csv) rounds to four decimals.
 
 Read each image with `imread`. Use the distorted image for no-reference metrics. For grayscale inputs, apply `rgb2gray` to uint8 RGB before conversion to double. Run packages with conflicting function names such as `computequality` on separate MATLAB paths.
 
@@ -19,6 +19,7 @@ Read each image with `imread`. Use the distorted image for no-reference metrics.
 | MAD | Larson's 2011 `MAD_index.m` with compiled local statistics routines. Average the three channel scores. Pass double samples in [0, 255] to avoid saturating the uint8 lookup index at 255. |
 | NLPD | [NLP_dist.m](https://www.cns.nyu.edu/~lcv/NLPyr/NLP_dist.m) on uint8 grayscale converted to double and divided by 255. |
 | SSIM and MS-SSIM | [Single scale](https://github.com/chaoma99/sr-metric/blob/51218dbd5a1a5827cec9259b2fe0024b0b8702d4/ssim_index_new.m) without downsampling and [multiscale](https://ece.uwaterloo.ca/~z70wang/research/ssim/msssim.zip) on grayscale. |
+| DSS | [Moshe, version 1.1.0.0](https://www.mathworks.com/matlabcentral/fileexchange/53708-dct-subband-similarity-index-for-measuring-image-quality). Call `dss_index(rgb2gray(ref), rgb2gray(dist))` on uint8 RGB pairs with default parameters. Only complete 8 × 8 blocks contribute. |
 | FSIM and GMSD | Use the chromatic second output of [FeatureSIM](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/FSIM/Files/FeatureSIM.m) on RGB and [GMSD](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/GMSD/GMSD.m) on double grayscale. |
 | VIF | [UT LIVE vifvec](https://live.ece.utexas.edu/research/Quality/vifvec_release.zip) with matlabPyrTools on double grayscale. Match the capitalization of `vifsub_est_M` on case-sensitive systems. |
 | ILNIQE | [PolyU model and computequality](https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip). Disable parallel processing and call `computequality(dist, v{1}, v{2}, v{4}, v{3})` with `v = templateModel`. Resize the uint8 RGB input before converting to double. |

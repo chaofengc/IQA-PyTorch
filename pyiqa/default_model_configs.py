@@ -240,6 +240,23 @@ DEFAULT_CONFIGS = OrderedDict(
             'metric_mode': 'FR',
             'score_range': '~0, ~60',
         },
+        'dss': {
+            'metric_opts': {'type': 'DSS'},
+            'metric_mode': 'FR',
+            'score_range': '-1, 1',
+        },
+        'ms_gmsd': {
+            'metric_opts': {'type': 'MS_GMSD'},
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, 1',
+        },
+        'ms_gmsdc': {
+            'metric_opts': {'type': 'MS_GMSD', 'chromatic': True},
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, ~1',
+        },
         'gmsd': {
             'metric_opts': {
                 'type': 'GMSD',

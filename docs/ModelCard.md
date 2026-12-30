@@ -35,6 +35,9 @@ print(pyiqa.list_models())
 | UQI                      | `uqi`                                                                  | Universal quality index, 8 × 8 windows                     | Higher is better |
 | PSNR-HVS                 | `psnr_hvs`                                                             | DCT contrast sensitivity weighting                         | Higher is better |
 | PSNR-HVS-M               | `psnr_hvsm`                                                            | PSNR-HVS with contrast masking                             | Higher is better |
+| DSS                      | `dss`                                                                  | DCT subband similarity, complete 8 × 8 blocks              | Higher is better |
+| MS-GMSD                  | `ms_gmsd`                                                              | Four scales, luminance only, minimum side 8 px             | Lower is better  |
+| MS-GMSDc                 | `ms_gmsdc`                                                             | Four scales with chroma, RGB only, minimum side 8 px       | Lower is better  |
 | GMSD                     | `gmsd`                                                                 |                                                            | Lower is better  |
 | NLPD                     | `nlpd`                                                                 |                                                            | Lower is better  |
 | VSI                      | `vsi`                                                                  |                                                            | Higher is better |

@@ -8,7 +8,7 @@ Each image column identifies a matching file in [ref_dir](./ref_dir/) and [dist_
 
 `Mean` averages all available image scores in the row. `MAE` gives the mean absolute error on each `(ours)` row using only images with both a reference and a PyIQA score. Both columns use the displayed four-decimal scores and round the result to five decimals.
 
-The [reference CSV](./results_official.csv) covers 41 metrics on the five TID2013 pairs and 33 on all four generated pairs. All 31 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. DISTS and LPIPS also have scores for all nine pairs. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
+The [reference CSV](./results_official.csv) covers 42 metrics on the five TID2013 pairs and 34 on all four generated pairs. All 32 MATLAB metrics were evaluated in native MATLAB R2026b Update 4 on all nine pairs. DISTS and LPIPS also have scores for all nine pairs. See the [reproduction notes](./MatlabReproduceNote.md) for sources, preprocessing and compatibility details.
 
 ### Selected results across all nine pairs
 
@@ -46,6 +46,12 @@ The first nine metrics use a reference image. The last three use only the distor
 | `bliinds2` | 36.61111 | 36.61111 | 0.00000 | 0.0000 |
 | `diivine` | 26.72370 | 26.72269 | 0.00128 | 0.0094 |
 | `sseq` | 23.40708 | 23.40649 | 0.00168 | 0.0054 |
+
+### DSS
+
+Across all nine pairs, the largest absolute differences from the authors’ MATLAB implementation were 1.05e-8 on CPU and 2.14e-7 on Apple MPS using float32 inputs. The DSS regression test checks unrounded scores with an absolute tolerance of 1e-6.
+
+DSS pools at least one block when fewer than ten complete blocks are available. This keeps scores finite for tiny images where the MATLAB implementation averages an empty selection.
 
 ## Image pairs
 
