@@ -51,8 +51,11 @@ This is a comprehensive image quality assessment (IQA) toolbox built with **pure
 ### Installation
 
 ```bash
-# Install with pip
+# Install all metrics, evaluation and test dependencies
 pip install pyiqa
+
+# Also install training dependencies
+pip install "pyiqa[train]"
 
 # Install faster with uv
 pip install uv
@@ -65,7 +68,8 @@ pip install git+https://github.com/chaofengc/IQA-PyTorch.git
 # Install with git clone
 git clone https://github.com/chaofengc/IQA-PyTorch.git
 cd IQA-PyTorch
-pip install -e .          # or: pip install -e ".[dev]" to also get pytest/ruff/pre-commit
+pip install -e .          # all metrics and tests
+pip install -e ".[train]" # also install training dependencies
 ```
 
 ### Basic Usage 
@@ -375,7 +379,9 @@ python benchmark_results.py --metric_opt options/example_benchmark_metric_opts.y
 
 ## :hammer_and_wrench: Train
 
-
+Run `pip install "pyiqa[train]"` or `pip install -e ".[train]"` from a
+checkout. This adds TensorBoard and Weights & Biases. W&B logging only starts
+when a project is configured.
 
 ### Example Train Script
 

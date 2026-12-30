@@ -40,7 +40,6 @@ from .modeling_attn_mask_utils import _prepare_4d_causal_attention_mask
 IGNORE_INDEX = -100
 IMAGE_TOKEN_INDEX = -200
 DEFAULT_IMAGE_TOKEN = "<|image|>"
-from icecream import ic
 
 def tokenizer_image_token(prompt, tokenizer, image_token_index=IMAGE_TOKEN_INDEX, return_tensors=None):
     """Tokenize text segments while replacing each image marker with the image-token sentinel.

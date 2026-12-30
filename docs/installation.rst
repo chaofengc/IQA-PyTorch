@@ -18,6 +18,12 @@ Install with pip
 
     pip install pyiqa
 
+The default installation includes all metrics, dataset evaluation and pytest.
+Model weights download as needed. For training, add TensorBoard and Weights &
+Biases with::
+
+    pip install "pyiqa[train]"
+
 Install the latest GitHub version
 ---------------------------------
 ::
@@ -32,9 +38,11 @@ Install a local checkout
     cd IQA-PyTorch
     pip install -e .
 
-To also install the development tools used by the test suite and pre-commit
-hooks (``pytest``, ``ruff``, ``yapf``, ``pre-commit``), install the ``dev``
-extra::
+For training from a checkout use::
+
+    pip install -e ".[train]"
+
+For development tools (``ruff``, ``yapf``, ``pre-commit``), install the ``dev`` extra::
 
     pip install -e ".[dev]"
 

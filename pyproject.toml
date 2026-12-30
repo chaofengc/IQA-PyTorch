@@ -38,13 +38,13 @@ Issues = "https://github.com/chaofengc/IQA-PyTorch/issues"
 pyiqa = "pyiqa.pyiqa_cmd:main"
 pyiqa-gmad = "pyiqa.gmad_test:main"
 
-# Development-only tooling. Kept out of requirements.txt so that it is not
-# installed into end users' environments via `pip install pyiqa`.
-# Install with: pip install -e ".[dev]"
 [project.optional-dependencies]
+train = [
+    "tensorboard",
+    "wandb",
+]
 dev = [
     "pre-commit",
-    "pytest",
     "ruff",
     "yapf",
 ]
