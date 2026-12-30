@@ -5,7 +5,7 @@ Created by: https://github.com/dingkeyan93/IQA-optimization/blob/master/IQA_pyto
 Modified by: Jiadi Mo (https://github.com/JiadiMo)
 
 Note:
-    Official matlab code is not available;
+    Reference: Larson and Chandler, MAD_index.m and its ical_stat/ical_std MEX routines.
     Pytorch version >= 1.8.0;
 """
 
@@ -302,9 +302,8 @@ def hi_index(ref_img, dst_img):
     csf = make_csf(H, W, 32)
     csf = (
         torch.from_numpy(csf.reshape(1, 1, H, W, 1))
-        .float()
-        .repeat(1, C, 1, 1, 2)
-        .to(ref.device)
+        .to(ref)
+        .expand(1, C, H, W, 2)
     )
 
     x = torch.fft.fft2(ref)
@@ -404,8 +403,9 @@ def gaborconvolve(im):
     )
     # Matrix values contain *normalised* radius from centre.
     radius = np.sqrt(x**2 + y**2)
-    # Get rid of the 0 radius value in the middle
-    center_r, center_c = rows // 2, cols // 2
+    # MATLAB uses round(n/2 + 1) with one-based indexing. After fftshift,
+    # this bin must land at DC (0, 0), including for odd dimensions.
+    center_r, center_c = (rows + 1) // 2, (cols + 1) // 2
     radius[center_r, center_c] = 1
     radius = np.log(radius)
 

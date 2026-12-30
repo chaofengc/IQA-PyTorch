@@ -3,7 +3,7 @@ import pytest
 import torch
 
 import pyiqa
-from pyiqa.archs.mad_arch import make_csf
+from pyiqa.archs.mad_arch import gaborconvolve, make_csf
 
 
 @pytest.fixture(scope='module')
@@ -51,3 +51,22 @@ def test_mad_matches_official_calibration(mad):
     ]
 
     np.testing.assert_allclose(actual, expected, atol=0.05)
+
+
+@pytest.mark.parametrize('shape', [(49, 64), (48, 65), (49, 65)])
+def test_mad_gabor_rejects_dc(shape):
+    image = torch.ones(1, 1, *shape, dtype=torch.double)
+    for orientation in gaborconvolve(image):
+        for response in orientation:
+            assert response.abs().max().item() < 1e-12
+
+
+def test_mad_odd_size_matlab_channels(mad):
+    # MAD_index.m evaluated on individual double RGB channels in [0, 255].
+    from pyiqa.utils import imread2tensor
+
+    ref = imread2tensor('ResultsCalibra/ref_dir/S481x321.png')[None]
+    dist = imread2tensor('ResultsCalibra/dist_dir/S481x321.png')[None]
+    scores = mad(dist.transpose(0, 1), ref.transpose(0, 1))
+    expected = scores.new_tensor([13.57488932, 15.16501887, 15.53494538])
+    torch.testing.assert_close(scores.flatten(), expected, atol=1e-4, rtol=0)
