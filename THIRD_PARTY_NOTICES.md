@@ -317,6 +317,16 @@ please contact the contributor(s) of the work.
 
 ## BSD 2-Clause License
 
+### ZS-IQA
+
+<https://github.com/abhijay9/ZS-IQA>
+
+Copyright (c) 2024, Abhijay Ghildyal
+
+License: BSD 2-Clause License
+
+Used in: `pyiqa/archs/zs_iqa_arch.py`
+
 ### LPIPS
 
 <https://github.com/richzhang/PerceptualSimilarity>

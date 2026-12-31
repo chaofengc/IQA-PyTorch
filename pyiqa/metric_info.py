@@ -61,6 +61,7 @@ _BATCHED_WITH_GRADIENTS = {
     'VIFp',
     'VSI',
     'WaDIQaM',
+    'ZSIQA',
 }
 _BATCHED_WITHOUT_GRADIENTS = {
     'BLIINDS2',
@@ -126,6 +127,7 @@ _NOTES = {
     'PIQE': 'Pixel rounding blocks useful input gradients.',
     'QAlign': 'Requires CUDA for the default inference path.',
     'QReAlign': 'Processes each image in the batch separately.',
+    'ZSIQA': 'Sides below 224 are upsampled. Set `distance` to l2, cos, skld, jsd, wsd or swd.',
 }
 
 
