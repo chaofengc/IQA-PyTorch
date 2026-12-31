@@ -123,6 +123,16 @@ Used in: `pyiqa/archs/q_align/modeling_attn_mask_utils.py`, `pyiqa/archs/qrealig
 
 Each project below is under the MIT License with the copyright line shown:
 
+### facexlib
+
+<https://github.com/xinntao/facexlib>
+
+Copyright (c) 2020 Xintao Wang
+
+License: MIT License
+
+Used in: `pyiqa/archs/face_align.py`
+
 ### OpenAI CLIP
 
 <https://github.com/openai/CLIP>

@@ -1,3 +1,5 @@
+"""Generate LIVE IQA dataset metadata and random split files."""
+
 import os
 import scipy.io as sio
 import random
@@ -7,6 +9,7 @@ import pandas as pd
 
 
 def get_meta_info():
+    """Create LIVE IQA metadata CSV from MATLAB label files."""
     root_dir = './datasets/LIVEIQA_release2/'
 
     dmos = sio.loadmat(
@@ -41,6 +44,11 @@ def get_meta_info():
 
 
 def get_random_splits(seed=123):
+    """Generate random reference-based splits for the LIVE IQA dataset.
+
+    Args:
+        seed (int): Random seed for split generation.
+    """
     random.seed(seed)
     meta_info_file = './datasets/meta_info/meta_info_LIVEIQADataset.csv'
     save_path = f'./datasets/meta_info/live_seed{seed}.pkl'

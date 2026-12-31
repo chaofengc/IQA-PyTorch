@@ -1,4 +1,4 @@
-r"""NRQM Metric, proposed in
+r"""NRQM metric, proposed in Ma et al. (2017).
 
 Chao Ma, Chih-Yuan Yang, Xiaokang Yang, Ming-Hsuan Yang
 "Learning a No-Reference Quality Metric for Single-Image Super-Resolution"
@@ -40,6 +40,8 @@ def gamma_gen_gauss(x: Tensor, block_seg=1e4):
     r"""General gaussian distribution estimation.
 
     Args:
+        x (Tensor): Input feature blocks whose last dimension holds the values
+            used for the distribution estimate.
         block_seg: maximum number of blocks in parallel to avoid OOM
     """
     pshape = x.shape[:-1]
@@ -125,7 +127,7 @@ def gamma_gen_gauss(x: Tensor, block_seg=1e4):
 
 
 def gamma_dct(dct_img_block: torch.Tensor):
-    r"""Generalized gaussian distribution features"""
+    r"""Generalized gaussian distribution features."""
     b, _, _, h, w = dct_img_block.shape
     dct_flatten = dct_img_block.reshape(b, -1, h * w)[:, :, 1:]
     g = gamma_gen_gauss(dct_flatten)
@@ -134,7 +136,7 @@ def gamma_dct(dct_img_block: torch.Tensor):
 
 
 def coeff_var_dct(dct_img_block: torch.Tensor):
-    r"""Gaussian var, mean features"""
+    r"""Gaussian var, mean features."""
     b, _, _, h, w = dct_img_block.shape
     dct_flatten = dct_img_block.reshape(b, -1, h * w)[:, :, 1:]
     rho = coefficient_variation(dct_flatten)
@@ -143,7 +145,7 @@ def coeff_var_dct(dct_img_block: torch.Tensor):
 
 
 def oriented_dct_rho(dct_img_block: torch.Tensor):
-    r"""Oriented frequency features"""
+    r"""Oriented frequency features."""
     eps = 1e-8
 
     # oriented 1
@@ -190,7 +192,7 @@ def oriented_dct_rho(dct_img_block: torch.Tensor):
 
 
 def block_dct(img: Tensor):
-    r"""Get local frequency features"""
+    r"""Get local frequency features."""
     img_blocks = padded_blocks(img, 3, border=2).unsqueeze(2)
     count = img_blocks.shape[1]
     # MATLAB's inclusive 1:ceil(.1*n) and fix(.9*n):end are one-based.
@@ -222,7 +224,7 @@ def block_dct(img: Tensor):
 
 
 def norm_sender_normalized(pyr, num_scale=2, num_bands=6, blksz=3, eps=1e-12):
-    r"""Normalize pyramid with local spatial neighbor and band neighbor"""
+    r"""Normalize pyramid with local spatial neighbor and band neighbor."""
     border = blksz // 2
     guardband = 16
     subbands = []
@@ -291,7 +293,7 @@ def norm_sender_normalized(pyr, num_scale=2, num_bands=6, blksz=3, eps=1e-12):
 
 
 def global_gsm(img: Tensor):
-    """Global feature from gassian scale mixture model"""
+    """Global feature from Gaussian scale mixture model."""
     batch_size = img.shape[0]
     num_bands = 6
     pyr = SCFpyr_PyTorch(height=2, nbands=num_bands, device=img.device).build(img)
@@ -336,7 +338,7 @@ def global_gsm(img: Tensor):
 
 
 def tree_regression(feat, ldau, rdau, threshold_value, pred_value, best_attri):
-    r"""Simple decision tree regression."""
+    r"""Perform simple decision tree regression."""
     prev_k = k = 0
     for i in range(ldau.shape[0]):
         best_col = best_attri[k] - 1
@@ -351,7 +353,7 @@ def tree_regression(feat, ldau, rdau, threshold_value, pred_value, best_attri):
 
 
 def random_forest_regression(feat, ldau, rdau, threshold_value, pred_value, best_attri):
-    r"""Simple random forest regression.
+    r"""Perform simple random forest regression.
 
     Note: currently, this is non-differentiable and only support CPU.
     """
@@ -383,11 +385,15 @@ def nrqm(
     linear_param,
     rf_param,
 ) -> Tensor:
-    """Calculate NRQM
+    """Calculate the NRQM score.
+
     Args:
         img (Tensor): Input image.
         linear_param (np.array): (4, 1) linear regression params
         rf_param: params of 3 random forest for 3 kinds of features
+
+    Returns:
+        Tensor: NRQM scores for the batch.
     """
     assert img.ndim == 4, (
         'Input image must be a gray or Y (of YCbCr) image with shape (b, c, h, w).'
@@ -434,17 +440,21 @@ def calculate_nrqm(
     rf_params_list: list = None,
     **kwargs,
 ) -> torch.Tensor:
-    """Calculate NRQM
+    """Calculate the NRQM score.
+
     Args:
         img (Tensor): Input image whose quality needs to be computed.
         crop_border (int): Cropped pixels in each edge of an image. These
             pixels are not involved in the metric calculation.
         test_y_channel (Bool): Whether converted to 'y' (of MATLAB YCbCr) or 'gray'.
-        pretrained_model_path (String): The pretrained model path.
+        color_space (str): Color space used for luminance conversion.
+        linear_param (Tensor): Linear regression parameters from the model file.
+        rf_params_list (list): Random forest parameters for the three feature groups.
+        **kwargs: Reserved keyword arguments kept for API compatibility.
+
     Returns:
         Tensor: NRQM result.
     """
-
     if img.shape[1] == 1 or (test_y_channel and color_space.lower() == 'yiq'):
         img = matlab_gray(img)
     elif test_y_channel and img.shape[1] == 3:
@@ -460,7 +470,7 @@ def calculate_nrqm(
 
 @ARCH_REGISTRY.register()
 class NRQM(torch.nn.Module):
-    r"""NRQM metric
+    r"""NRQM metric.
 
     Ma, Chao, Chih-Yuan Yang, Xiaokang Yang, and Ming-Hsuan Yang.
     "Learning a no-reference quality metric for single-image super-resolution."
@@ -518,9 +528,11 @@ class NRQM(torch.nn.Module):
         self.rf_params_list = rf_params_list
 
     def forward(self, X: torch.Tensor) -> torch.Tensor:
-        r"""Computation of NRQM metric.
+        r"""Compute the NRQM metric for a batch of images.
+
         Args:
             X: An input tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Value of nrqm metric.
         """
@@ -537,7 +549,7 @@ class NRQM(torch.nn.Module):
 
 @ARCH_REGISTRY.register()
 class PI(torch.nn.Module):
-    r"""Perceptual Index (PI), introduced by
+    r"""Perceptual Index (PI), introduced by Blau et al. (2018).
 
     Blau, Yochai, Roey Mechrez, Radu Timofte, Tomer Michaeli, and Lihi Zelnik-Manor.
     "The 2018 pirm challenge on perceptual image super-resolution."
@@ -565,9 +577,11 @@ class PI(torch.nn.Module):
         self.niqe = NIQE(crop_border=crop_border, color_space=color_space)
 
     def forward(self, X: Tensor) -> Tensor:
-        r"""Computation of PI metric.
+        r"""Compute the PI metric for a batch of images.
+
         Args:
             X: An input tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Value of PI metric.
         """

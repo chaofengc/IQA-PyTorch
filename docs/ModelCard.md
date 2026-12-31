@@ -1,5 +1,8 @@
 # Model Cards for IQA-PyTorch
 
+See the [generated metric reference](metric_reference.md) for score ranges,
+input requirements, gradient support and batching for each configuration.
+
 ## General FR/NR Methods
 
 List all model names with:
@@ -69,9 +72,9 @@ print(pyiqa.list_models())
 | CNNIQA                       | `cnniqa`                                                                                                            |                                                                                              | Higher is better |
 | NRQM(Ma)<sup>[2](#fn2)</sup> | `nrqm`                                                                                                              | No backward                                                                                  | Higher is better |
 | PI(Perceptual Index)         | `pi`                                                                                                                | No backward                                                                                  | Lower is better  |
-| BRISQUE                      | `brisque`, `brisque_matlab`                                                                                         | No backward                                                                                  | Lower is better  |
-| ILNIQE                       | `ilniqe`                                                                                                            | No backward                                                                                  | Lower is better  |
-| NIQE                         | `niqe`, `niqe_matlab`                                                                                               | No backward                                                                                  | Lower is better  |
+| BRISQUE                      | `brisque`, `brisque_matlab`                                                                                         | Approximate gradients through rounding                                                       | Lower is better  |
+| ILNIQE                       | `ilniqe`                                                                                                            | Input gradients can be large                                                                 | Lower is better  |
+| NIQE                         | `niqe`, `niqe_matlab`                                                                                               | Input gradients supported for valid patches                                                  | Lower is better  |
 | SSEQ                         | `sseq`                                                                                                               | Spatial and spectral entropy, no backward                                                    | Lower is better  |
 | BLIINDS-II                   | `bliinds2`                                                                                                           | DCT statistics, discrete prediction, no backward                                             | Lower is better  |
 | DIIVINE                      | `diivine`                                                                                                            | Steerable pyramid and distortion-specific regression, no backward                            | Lower is better  |

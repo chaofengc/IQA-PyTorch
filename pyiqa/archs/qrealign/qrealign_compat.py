@@ -46,13 +46,31 @@ except Exception:
     oc = types.ModuleType("transformers.utils.output_capturing")
     sys.modules["transformers.utils.output_capturing"] = oc
 if not hasattr(oc, "capture_outputs"):
-    def capture_outputs(fn): 'Identity decorator fallback used when Transformers output capture is unavailable.\n\nArgs:\n    fn: Function passed to the decorator.\n\nReturns:\n    The original decorated object unchanged.'; return fn
+    def capture_outputs(fn):
+        """Return the unchanged function when Transformers output capture is unavailable.
+
+        Args:
+            fn: Function passed to the decorator.
+
+        Returns:
+            The original decorated object unchanged.
+        """
+        return fn
     oc.capture_outputs = capture_outputs
 
 # 3) utils.generic: merge_with_config_defaults / maybe_autocast / is_flash_attention_requested
 g = importlib.import_module("transformers.utils.generic")
 if not hasattr(g, "merge_with_config_defaults"):
-    def merge_with_config_defaults(fn): 'Identity decorator fallback used when config-default merging is unavailable.\n\nArgs:\n    fn: Function passed to the decorator.\n\nReturns:\n    The original function unchanged.'; return fn
+    def merge_with_config_defaults(fn):
+        """Return the unchanged function when config-default merging is unavailable.
+
+        Args:
+            fn: Function passed to the decorator.
+
+        Returns:
+            The original function unchanged.
+        """
+        return fn
     g.merge_with_config_defaults = merge_with_config_defaults
 if not hasattr(g, "maybe_autocast"):
     import torch
@@ -78,7 +96,7 @@ if not hasattr(g, "is_flash_attention_requested"):
         """Check whether the configured attention implementation name contains ``flash``.
 
         Args:
-            config: Model configuration supplying this component’s dimensions and options.
+            config: Model configuration whose attention implementation is inspected.
 
         Returns:
             True if the implementation name contains ``flash``; otherwise False.
@@ -90,7 +108,17 @@ if not hasattr(g, "is_flash_attention_requested"):
 # 4) utils.torch_compilable_check -> no-op
 u = importlib.import_module("transformers.utils")
 if not hasattr(u, "torch_compilable_check"):
-    def torch_compilable_check(*a, **k): 'No-op fallback for the Transformers torch-compilability check.\n\nArgs:\n    *a: Positional compatibility arguments.\n    **k: Keyword arguments accepted for compatibility.\n\nReturns:\n    None.'; return None
+    def torch_compilable_check(*a, **k):
+        """No-op fallback for the Transformers torch-compilability check.
+
+        Args:
+            *a: Positional compatibility arguments.
+            **k: Keyword arguments accepted for compatibility.
+
+        Returns:
+            None.
+        """
+        return None
     u.torch_compilable_check = torch_compilable_check
 
 # 5) integrations.use_kernelized_func -> decorator factory returning fn unchanged
@@ -106,7 +134,13 @@ if not hasattr(integ, "use_kernelized_func"):
         Returns:
             Decorator that leaves the function unchanged.
         """
-        def deco(fn): 'Return the function unchanged.\n\nArgs:\n    fn: Function passed to the decorator.'; return fn
+        def deco(fn):
+            """Return the function unchanged.
+
+            Args:
+                fn: Function passed to the decorator.
+            """
+            return fn
         return deco
     integ.use_kernelized_func = use_kernelized_func
 
@@ -123,7 +157,8 @@ try:
             """Return the registered attention implementation, or ``default`` when the key is absent.
 
             Args:
-                key: Key vectors, arranged by batch, sequence, heads, and key width.
+                self: Attention interface registry holding the implementations.
+                key: Name of the registered attention implementation.
                 default: Fallback returned when the registry key is absent.
 
             Returns:
@@ -144,8 +179,8 @@ if "inputs_embeds" not in _inspect.signature(_ccm).parameters:
         """Rename ``inputs_embeds`` to the legacy ``input_embeds`` keyword before calling causal-mask creation.
 
         Args:
-            *args: Value for args.
-            **kw: Keyword options passed to ``torch.autocast`` when active.
+            *args: Positional arguments forwarded to the original causal-mask function.
+            **kw: Keyword arguments forwarded to the original causal-mask function.
 
         Returns:
             The original causal-mask function result.
@@ -168,14 +203,20 @@ def _noop_auto_docstring(obj=None, *a, **k):
     Args:
         obj: Decorated object for bare decorator use, if supplied.
         *a: Positional compatibility arguments.
-        **k: Key tensor matching the query layout.
+        **k: Keyword compatibility arguments.
 
     Returns:
         The object unchanged for bare use, or an identity decorator for configured use.
     """
     if callable(obj) and not a and not k:
         return obj            # used as @auto_docstring
-    def deco(fn): 'Return the object supplied to this identity decorator.\n\nArgs:\n    fn: Function passed to the decorator.'; return fn   # used as @auto_docstring(...)
+    def deco(fn):
+        """Return the object supplied to this identity decorator.
+
+        Args:
+            fn: Function passed to the decorator.
+        """
+        return fn   # used as @auto_docstring(...)
     return deco
 for _m in ["transformers.utils", "transformers.utils.auto_docstring", "transformers"]:
     try:
@@ -195,7 +236,7 @@ if _PC is not None and not getattr(_PC, "_qrealign_setpatch", False):
         """Recursively convert sets to sorted lists while traversing dictionaries and sequences.
 
         Args:
-            o: Value for o.
+            o: Value to convert recursively.
 
         Returns:
             Recursively converted value with sets represented as sorted lists.
@@ -237,7 +278,7 @@ _QWEN35_SRC = os.path.join(os.path.dirname(__file__), "qwen3_5_src")
 
 
 def _qwen3_5_is_native():
-    """True if the installed transformers ships qwen3_5 (>= 5.2)."""
+    """Return whether the installed transformers ships qwen3_5 (>= 5.2)."""
     try:
         importlib.import_module("transformers.models.qwen3_5.modeling_qwen3_5")
         return True

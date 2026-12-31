@@ -1,3 +1,5 @@
+"""Evaluation metrics for IQA."""
+
 from copy import deepcopy
 
 from pyiqa.utils.registry import METRIC_REGISTRY
@@ -16,8 +18,10 @@ def calculate_metric(data, opt):
     """Calculate metric from data and options.
 
     Args:
+        data (list): Positional arguments passed to the metric function,
+            such as predicted scores, target scores, and ground truth.
         opt (dict): Configuration. It must contain:
-            type (str): Model type.
+            type (str): Metric type.
     """
     opt = deepcopy(opt)
     metric_type = opt.pop('type')

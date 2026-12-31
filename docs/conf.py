@@ -11,7 +11,10 @@
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
 
+"""Sphinx documentation builder configuration."""
+
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.abspath('.'))
@@ -22,7 +25,7 @@ from setuptools_scm import get_version
 # -- Project information -----------------------------------------------------
 
 project = 'pyiqa'
-copyright = '2021 - 2024, Chaofeng Chen'
+copyright = '2021 - 2026, Chaofeng Chen'
 author = 'Chaofeng Chen'
 
 # The full version, including alpha/beta/rc tags
@@ -78,20 +81,67 @@ autoapi_options = [
 ]
 autodoc_typehints = 'signature'
 
-# def skip_submodules(app, what, name, obj, skip, options):
-#     if what == "module":
-#         skip = True
-#     return skip
+def format_docstring(app, what, name, obj, options, lines):
+    """Keep paper citations and Google-style sections separate from prose."""
+    formatted = []
+    block_end = None
+    for line in lines:
+        if block_end:
+            if line.strip() == block_end:
+                if block_end == '}':
+                    formatted.append('    ' + line)
+                formatted.append('')
+                block_end = None
+            else:
+                formatted.append('    ' + line)
+            continue
+        if re.match(r'^@\w+\{', line):
+            formatted.extend(['', '.. code-block:: bibtex', '', '    ' + line])
+            block_end = '}'
+            continue
+        if line.strip() == '```python':
+            formatted.extend(['', '.. code-block:: python', ''])
+            block_end = '```'
+            continue
+        section = line in ('Args:', 'Returns:', 'Raises:', 'Reference:', 'Refer to:')
+        starts_list = re.match(r'^ +(- |1\. )', line) and not (
+            formatted and formatted[-1].lstrip().startswith('- ')
+        )
+        if (section or starts_list) and formatted and formatted[-1]:
+            formatted.append('')
+        formatted.append(line)
+    lines[:] = formatted
 
 
 def skip_attributes(app, what, name, obj, skip, options):
+    """Skip attribute members while documenting API objects in Sphinx.
+
+    Args:
+        app: Sphinx application instance.
+        what: Type of the documented object.
+        name: Fully qualified name of the object.
+        obj: Object being documented.
+        skip: Current skip decision.
+        options: AutoAPI options for the object.
+
+    Returns:
+        bool or None: ``True`` to skip attributes, otherwise ``None`` to use
+        the default behavior.
+    """
     if what == 'attribute':
         return True  # Skip all attributes
     return None  # Use default behavior for other members
 
 
 def setup(sphinx):
+    """Register custom Sphinx docstring event handlers.
+
+    Args:
+        sphinx: Sphinx application instance used to connect event handlers.
+    """
     sphinx.connect('autoapi-skip-member', skip_attributes)
+    # Run before Napoleon converts sections into reStructuredText fields.
+    sphinx.connect('autodoc-process-docstring', format_docstring, priority=400)
 
 
 # Add any paths that contain templates here, relative to this directory.
@@ -100,7 +150,7 @@ templates_path = ['_templates']
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = []
+exclude_patterns = ['build', '_build']
 
 
 # -- Options for HTML output -------------------------------------------------
@@ -115,4 +165,4 @@ html_theme = 'furo'
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ['_static']
+html_static_path = []

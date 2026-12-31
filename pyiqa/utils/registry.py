@@ -1,4 +1,6 @@
 # Modified from: https://github.com/facebookresearch/fvcore/blob/master/fvcore/common/registry.py  # noqa: E501
+"""Object registry supporting lazy imports and plugin entry points."""
+
 import difflib
 import importlib
 import warnings
@@ -10,9 +12,7 @@ except ImportError:  # pragma: no cover
 
 
 class Registry:
-    """
-    The registry that provides name -> object mapping, to support third-party
-    users' custom modules.
+    """Provide name -> object mapping to support third-party custom modules.
 
     To create a registry (e.g. a backbone registry):
 
@@ -36,10 +36,11 @@ class Registry:
     """
 
     def __init__(self, name, entry_point_group=None):
-        """
+        """Initialize the registry.
+
         Args:
-            name (str): the name of this registry.
-            entry_point_group (str | None): Optional plugin group name.
+            name (str): Name of this registry.
+            entry_point_group (str or None): Optional plugin entry point group.
         """
         self._name = name
         self._obj_map = {}
@@ -170,6 +171,14 @@ class Registry:
         return obj
 
     def get(self, name):
+        """Return the object registered under the given name.
+
+        Args:
+            name (str): Registered object name.
+
+        Returns:
+            object: The registered object.
+        """
         self._resolve_lazy(name)
         self._load_entry_points_once()
         self._resolve_lazy(name)
@@ -189,16 +198,26 @@ class Registry:
         return ret
 
     def __contains__(self, name):
+        """Return whether a name is registered or lazily registered.
+
+        Args:
+            name (str): Name to check.
+
+        Returns:
+            bool: Whether the name is registered.
+        """
         if name in self._obj_map or name in self._lazy_map:
             return True
         self._load_entry_points_once()
         return name in self._obj_map or name in self._lazy_map
 
     def __iter__(self):
+        """Iterate over registered ``(name, object)`` pairs."""
         self._load_entry_points_once()
         return iter(self._obj_map.items())
 
     def keys(self):
+        """Return the names of registered objects."""
         self._load_entry_points_once()
         return self._obj_map.keys()
 

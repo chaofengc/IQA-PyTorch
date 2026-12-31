@@ -1,3 +1,5 @@
+"""Distance-based IQA model wrapper trained with MOS and distribution losses."""
+
 from collections import OrderedDict
 import torch
 
@@ -11,12 +13,19 @@ class DistIQAModel(GeneralIQAModel):
     """General module to train an IQA network."""
 
     def feed_data(self, data):
+        """Load image, MOS, and distribution targets for the current batch.
+
+        Args:
+            data (dict): Batch containing ``img``, ``mos_label``, and
+                ``mos_dist`` tensors.
+        """
         self.img_input = data['img'].to(self.device)
         self.gt_mos = data['mos_label'].to(self.device)
         self.gt_mos_dist = data['mos_dist'].to(self.device)
         self.use_ref = False
 
     def test(self):
+        """Run inference on the current batch and store the predicted MOS."""
         self.net.eval()
         with torch.no_grad():
             self.output_score = self.net(
@@ -25,6 +34,11 @@ class DistIQAModel(GeneralIQAModel):
         self.net.train()
 
     def optimize_parameters(self, current_iter):
+        """Run one optimization step with the configured MOS distribution loss.
+
+        Args:
+            current_iter (int): Current training iteration.
+        """
         self.optimizer.zero_grad()
         self.output_mos, self.output_dist = self.net(
             self.img_input, return_mos=True, return_dist=True

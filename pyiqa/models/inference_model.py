@@ -1,7 +1,9 @@
+"""Callable inference wrapper for configured image quality assessment metrics."""
+
 import torch
 
-from collections import OrderedDict
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
+from pyiqa.metric_info import resolve_input_type
 
 from pyiqa.archs import build_network
 from pyiqa.utils.img_util import imread2tensor
@@ -52,16 +54,15 @@ class InferenceModel(torch.nn.Module):
         self.metric_name = metric_name
         metric_cfg = DEFAULT_CONFIGS[metric_name]
 
-        # ============ set metric properties ===========
         self.lower_better = metric_cfg.get('lower_better', False)
-        self.metric_mode = metric_cfg.get('metric_mode', None)
-        self.score_range = metric_cfg.get('score_range', None)
+        self.score_range = metric_cfg.get('score_range')
+        mode_override = kwargs.pop('metric_mode', None)
+        self.metric_mode = metric_cfg.get('metric_mode') or mode_override
         if self.metric_mode is None:
-            self.metric_mode = kwargs.pop('metric_mode', None)
-            if self.metric_mode is None:
-                raise ValueError(f'`metric_mode` must be provided for metric: {metric_name}')
-        elif 'metric_mode' in kwargs:
-            kwargs.pop('metric_mode')
+            raise ValueError(f'`metric_mode` must be provided for metric: {metric_name}')
+
+        net_opts = {**metric_cfg['metric_opts'], **kwargs}
+        self.input_type = resolve_input_type(net_opts['type'], self.metric_mode)
 
         if device is None:
             self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -71,19 +72,12 @@ class InferenceModel(torch.nn.Module):
         self.as_loss = as_loss
         self.loss_weight = loss_weight
         self.loss_reduction = loss_reduction
-        if metric_name == 'compare2score':
+        if net_opts['type'] == 'Compare2Score':
             self.as_loss = True
             self.loss_reduction = 'none'
         # disable input range check when used as loss
         self.check_input_range = check_input_range if not self.as_loss else False
 
-        # =========== define metric model ===============
-        net_opts = OrderedDict()
-        # load default setting first
-        default_opt = metric_cfg['metric_opts']
-        net_opts.update(default_opt)
-        # then update with custom setting
-        net_opts.update(kwargs)
         self.net = build_network(net_opts)
         self.net = self.net.to(self.device)
         self.net.eval()
@@ -121,51 +115,48 @@ class InferenceModel(torch.nn.Module):
             return img
         return imread2tensor(img, rgb=True).unsqueeze(0)
 
-    def _prepare_inputs(self, target, ref=None):
-        """Decode and validate target/reference inputs for image metrics."""
-        target = self._to_batched_tensor(target)
-        self.is_valid_input(target)
+    def _image_tensor(self, image, device):
+        """Decode and validate one image argument before device transfer."""
+        image = self._to_batched_tensor(image)
+        self.is_valid_input(image)
+        return image.to(device)
 
-        if self.metric_mode == 'FR':
+    def _forward_metric(self, target, ref, **kwargs):
+        """Keep collection paths intact and decode only required image inputs."""
+        device = self.dummy_param.device
+        if self.input_type == 'folder_pair':
+            # FID can use dataset statistics instead of a second folder.
+            return self.net(target, ref, device=device, **kwargs)
+        if self.input_type == 'folder':
+            return self.net(target, device=device, **kwargs)
+
+        target = self._image_tensor(target, device)
+        if self.input_type in ('image_pair', 'comparison'):
             assert ref is not None, 'Please specify reference image for Full Reference metric'
-            ref = self._to_batched_tensor(ref)
-            self.is_valid_input(ref)
-
-        return target, ref
+            return self.net(target, self._image_tensor(ref, device), **kwargs)
+        return self.net(target, **kwargs)
 
     def forward(self, target, ref=None, **kwargs):
-        """Compute an IQA score or loss.
+        """Score images or collections according to ``self.input_type``.
 
         Args:
-            target: Target image path or ``(N, C, H, W)`` tensor. For FR metrics,
-                this is the distorted/test image.
-            ref: Reference image path or tensor; required for FR metrics and
-                ignored for NR metrics.
-            **kwargs: Options forwarded to the underlying metric network.
+            target: Image path, ``(N, C, H, W)`` tensor or collection directory.
+            ref: Reference image for a full-reference metric, second image
+                for a comparison, or reference folder for a distribution metric.
+            **kwargs: Network arguments such as ``caption_list`` for CLIPScore
+                or ``dataset_name`` for precomputed FID statistics.
 
         Returns:
-            Metric-specific score tensor. In loss mode, the configured
-            ``loss_weight`` and ``loss_reduction`` are applied.
+            Image metrics generally return one tensor score per sample.
+            FGResQ comparisons return two qualities, a rank and its probability.
+            FID returns a distance and Inception Score returns a dictionary.
+            Loss mode applies the requested weighting and reduction to scores.
         """
-        device = self.dummy_param.device
-
         # Keep metric inference reproducible, including models with CUDA kernels
         # whose default benchmark selection may otherwise vary between runs.
         with torch.backends.cudnn.flags(enabled=True, benchmark=False, deterministic=True):
             with torch.set_grad_enabled(self.as_loss):
-                if 'fid' in self.metric_name:
-                    output = self.net(target, ref, device=device, **kwargs)
-                elif self.metric_name == 'inception_score':
-                    output = self.net(target, device=device, **kwargs)
-                else:
-                    target, ref = self._prepare_inputs(target, ref)
-
-                    if self.metric_mode == 'FR':
-                        output = self.net(target.to(device), ref.to(device), **kwargs)
-                    elif self.metric_mode == 'NR':
-                        output = self.net(target.to(device), **kwargs)
-                    else:
-                        raise ValueError(f'Unsupported metric mode: {self.metric_mode}')
+                output = self._forward_metric(target, ref, **kwargs)
 
             if self.as_loss:
                 if isinstance(output, tuple):
@@ -173,5 +164,4 @@ class InferenceModel(torch.nn.Module):
                 if isinstance(self.loss_weight, (int, float)):
                     return self.loss_weight * reduce_loss(output, self.loss_reduction)
                 return weight_reduce_loss(output, self.loss_weight, self.loss_reduction)
-            else:
-                return output
+            return output

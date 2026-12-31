@@ -1,4 +1,7 @@
-"""IW-SSIM and IW-PSNR. https://ece.uwaterloo.ca/~z70wang/research/iwssim/"""
+"""IW-SSIM and IW-PSNR metrics.
+
+Reference: https://ece.uwaterloo.ca/~z70wang/research/iwssim/
+"""
 
 import torch
 import torch.nn.functional as F
@@ -52,7 +55,20 @@ def _information(ref, dist, parent):
 
 @ARCH_REGISTRY.register()
 class IW_SSIM(nn.Module):
+    """Compute Information-Weighted SSIM and PSNR metrics.
+
+    Args:
+        psnr (bool): Compute IW-PSNR instead of IW-SSIM when True.
+        levels (int): Number of Laplacian pyramid levels, between 1 and 5.
+    """
+
     def __init__(self, psnr=False, levels=5):
+        """Configure the Information-Weighted metric variant and pyramid depth.
+
+        Args:
+            psnr (bool): Compute IW-PSNR instead of IW-SSIM when True.
+            levels (int): Number of Laplacian pyramid levels, between 1 and 5.
+        """
         super().__init__()
         if not 1 <= levels <= 5:
             raise ValueError('Expected one to five scales.')
@@ -60,6 +76,15 @@ class IW_SSIM(nn.Module):
         self.psnr = psnr
 
     def forward(self, x, y):
+        """Compute IW-SSIM or IW-PSNR for distorted and reference image batches.
+
+        Args:
+            x (torch.Tensor): Distorted images shaped ``(N, C, H, W)``.
+            y (torch.Tensor): Reference images with the same shape.
+
+        Returns:
+            torch.Tensor: Information-weighted scores, one per batch item.
+        """
         if min(x.shape[-2:]) < 11 * 2 ** (self.levels - 1):
             raise ValueError(
                 'IW metrics require at least 11 pixels at the coarsest scale.'

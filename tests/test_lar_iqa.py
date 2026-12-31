@@ -1,3 +1,5 @@
+"""Tests for LAR-IQA checkpoint selection and preprocessing."""
+
 import pytest
 import torch
 
@@ -6,6 +8,7 @@ from pyiqa.archs.lar_iqa_arch import LARIQA, KANLinear
 
 
 def test_default_urls_follow_hf_endpoint(check_model_urls):
+    """Test that LAR-IQA default URLs follow the configured HF endpoint."""
     check_model_urls(
         lar_iqa_arch.__name__,
         'abhijay/LAR-IQA',
@@ -15,6 +18,7 @@ def test_default_urls_follow_hf_endpoint(check_model_urls):
 
 @pytest.mark.parametrize('head', ['kan', 'mlp'])
 def test_checkpoint_selection(head, monkeypatch):
+    """Test that LAR-IQA picks default, custom and unpretrained checkpoints."""
     paths = []
     monkeypatch.setattr(
         lar_iqa_arch,
@@ -28,6 +32,7 @@ def test_checkpoint_selection(head, monkeypatch):
 
 
 def test_unknown_head():
+    """Test that an unknown head raises a ValueError."""
     with pytest.raises(ValueError, match='Unknown LAR-IQA head'):
         LARIQA(head='linear', pretrained=False)
 

@@ -18,14 +18,7 @@ _ALL_ARCH_IMPORTED = False
 
 
 def _camel_to_snake(name: str) -> str:
-    """Convert a CamelCase name to lowercase snake_case.
-
-    Args:
-        name: Registered model name or identifier.
-
-    Returns:
-        Computed result; type and shape follow the supplied inputs and model configuration.
-    """
+    """Map an architecture class name to a candidate module stem."""
     s1 = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)
     return re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
 
@@ -71,8 +64,7 @@ def _lazy_import_arch(network_type: str) -> None:
 
 
 def build_network(opt):
-    """
-    Build a network based on the provided options.
+    """Build a network based on the provided options.
 
     Args:
         opt (dict): Dictionary containing network options. Must include the 'type' key.
@@ -81,8 +73,9 @@ def build_network(opt):
         nn.Module: The constructed network.
 
     Example:
-        >>> net = build_network(opt)
-        >>> print(net)
+        >>> net = build_network({'type': 'PSNR', 'test_y_channel': False})
+        >>> net.__class__.__name__
+        'PSNR'
     """
     opt = copy.deepcopy(opt)
     network_type = opt.pop('type')

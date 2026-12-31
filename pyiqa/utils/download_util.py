@@ -1,3 +1,5 @@
+"""Download helpers for pretrained model files."""
+
 import math
 import os
 import re
@@ -33,7 +35,6 @@ def download_file_from_google_drive(file_id, save_path):
         file_id (str): File id.
         save_path (str): Save path.
     """
-
     session = requests.Session()
     URL = 'https://docs.google.com/uc?export=download'
     params = {'id': file_id}
@@ -57,6 +58,14 @@ def download_file_from_google_drive(file_id, save_path):
 
 
 def get_confirm_token(response):
+    """Return the Google Drive confirmation token from response cookies.
+
+    Args:
+        response (requests.Response): HTTP response whose cookies are checked.
+
+    Returns:
+        str or None: Confirmation token when present.
+    """
     for key, value in response.cookies.items():
         if key.startswith('download_warning'):
             return value
@@ -64,6 +73,14 @@ def get_confirm_token(response):
 
 
 def save_response_content(response, destination, file_size=None, chunk_size=32768):
+    """Write streamed response chunks to a file with optional progress.
+
+    Args:
+        response (requests.Response): Streaming HTTP response.
+        destination (str): Output file path.
+        file_size (int, optional): Total size in bytes for progress reporting.
+        chunk_size (int): Number of bytes read per chunk.
+    """
     if file_size is not None:
         pbar = tqdm(total=math.ceil(file_size / chunk_size), unit='chunk')
 
@@ -87,7 +104,7 @@ def save_response_content(response, destination, file_size=None, chunk_size=3276
 
 
 def load_file_from_url(url, model_dir=None, progress=True, file_name=None):
-    """Load file form http url, will download models if necessary.
+    """Load a file from an HTTP URL, downloading it if necessary.
 
     Ref:https://github.com/1adrianb/face-alignment/blob/master/face_alignment/utils.py
 

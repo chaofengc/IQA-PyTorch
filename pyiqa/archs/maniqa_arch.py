@@ -1,4 +1,4 @@
-r"""MANIQA proposed by
+r"""MANIQA no-reference image quality metric.
 
     MANIQA: Multi-dimension Attention Network for No-Reference Image Quality Assessment
     Sidi Yang, Tianhe Wu, Shuwei Shi, Shanshan Lao, Yuan Gong, Mingdeng Cao, Jiahao Wang and Yujiu Yang.
@@ -73,9 +73,7 @@ class SaveOutput:
     """Forward-hook collector for intermediate ViT block outputs."""
 
     def __init__(self):
-        """Initialize the save output and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize an empty list of saved outputs."""
         self.outputs = []
 
     def __call__(self, module, module_in, module_out):
@@ -89,9 +87,7 @@ class SaveOutput:
         self.outputs.append(module_out)
 
     def clear(self):
-        """Clear saved activations and move the hook storage to the requested device.
-
-        """
+        """Reset the list of saved outputs."""
         self.outputs = []
 
 

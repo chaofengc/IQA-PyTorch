@@ -1,3 +1,5 @@
+"""Tests for batched crop inference in multi-scale architectures."""
+
 import torch
 import torch.nn as nn
 
@@ -6,12 +8,14 @@ from pyiqa.archs.arch_util import uniform_crop
 
 
 def make_model(cls):
+    """Create an uninitialized model instance with Module state ready."""
     model = cls.__new__(cls)
     nn.Module.__init__(model)
     return model
 
 
 def test_ahiq_crop_batches_preserve_scores_and_gradients(monkeypatch):
+    """Test that AHIQ crop batching preserves scores and gradients."""
     model = make_model(ahiq_arch.AHIQ).eval()
     model.crops = 7
     model.crop_size = 2
@@ -44,6 +48,7 @@ def test_ahiq_crop_batches_preserve_scores_and_gradients(monkeypatch):
 
 
 def test_maniqa_crop_batches_preserve_weighted_scores_and_gradients(monkeypatch):
+    """Test that MANIQA crop batching preserves weighted scores and gradients."""
     model = make_model(maniqa_arch.MANIQA).eval()
     model.test_sample = 7
     model.default_mean = torch.zeros(1, 3, 1, 1)
@@ -89,16 +94,23 @@ def test_maniqa_crop_batches_preserve_weighted_scores_and_gradients(monkeypatch)
 
 
 class PositionEmbedding(nn.Module):
+    """Stub positional embedding returning zeros."""
+
     def forward(self, x):
+        """Return zeros with the same shape as the input."""
         return torch.zeros_like(x)
 
 
 class Transformer(nn.Module):
+    """Stub transformer returning its input unchanged."""
+
     def forward(self, x, pos):
+        """Return the input tensor unchanged."""
         return x
 
 
 def test_tres_skips_flip_only_in_evaluation(monkeypatch):
+    """Test that TReS applies its flip only during training."""
     model = make_model(tres_arch.TReS)
     model.default_mean = torch.zeros(1, 3, 1, 1)
     model.default_std = torch.ones(1, 3, 1, 1)

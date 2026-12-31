@@ -1,38 +1,49 @@
 Performance Benchmark and Calibration
 ==========================================
 
-.. raw:: html
+Run a benchmark
+---------------
 
-    <style>
-    table {
-        width: 100%;
-        table-layout: auto;
-        overflow-x: auto;
-    }
-    </style>
+To compare predictions with human ratings, prepare the datasets using
+:doc:`Dataset_Preparation` and run the script from the repository root.
+Check the configured paths and splits first. Each requested metric runs
+on every selected dataset.
 
+.. code-block:: bash
 
-Performance Evaluation Protocol
-----------------------------------------
+   python benchmark_results.py -m psnr ssim -d csiq --batch_size 1
+   python benchmark_results.py --metric_opt options/example_benchmark_metric_opts.yml -d tid2013 tid2008
 
-**We use official models for evaluation if available.** Otherwise, we use the following settings to train and evaluate different models for simplicity and consistency:
+Use ``--data_opt`` for custom dataset configurations, ``--save_result_path``
+to save results and ``--use_gpu`` to request CUDA. The default is CPU.
+For predictions on unlabeled images, use the :doc:`cli` instead.
 
-.. csv-table:: Evaluation Protocol 
-   :header: "Metric Type", "Train", "Test"
+Read the results
+----------------
 
-    "FR", "KADID-10k", "CSIQ, LIVE, TID2008, TID2013"
-    "NR", "KonIQ-10k", "LIVEC, KonIQ-10k (official split), TID2013, SPAQ"
-    "Aesthetic IQA", "AVA", "AVA (official split)"
+PLCC measures linear correlation with human scores. SRCC and KRCC measure
+rank agreement. The script reports absolute correlations rounded to four
+decimal places, so the table alone cannot tell you which score direction
+to use. It removes NaN predictions and their corresponding labels, negates
+lower-is-better predictions before correlation (except for PieAPP), and
+computes PLCC without fitting a nonlinear mapping.
 
-Results are calculated with:
+Evaluation protocol
+-------------------
 
-- **PLCC without any correction.** Although test time value correction is common in IQA papers, we want to use the original value in our benchmark.
-- **Full image single input.** We use multi-patch testing only when it is necessary for the model to work.
+The tables use official models when available. For retrained models, the
+standard training and evaluation datasets are listed below.
 
-Basically, we use the largest existing datasets for training, and cross dataset evaluation performance for fair comparison. The following models do not provide official weights, and are retrained by our scripts:
+.. csv-table:: Evaluation protocol
+   :header: "Metric type", "Train", "Test"
 
-- NR: ``cnniqa``, ``dbcnn``, ``hyperiqa``
-- Aesthetic IQA: ``nima``, ``nima-vgg16-ava``
+   "FR", "KADID-10k", "CSIQ, LIVE, TID2008, TID2013"
+   "NR", "KonIQ-10k", "LIVEC, KonIQ-10k (official split), TID2013, SPAQ"
+   "Aesthetic IQA", "AVA", "AVA (official split)"
+
+We use one full image per prediction unless the model requires multiple
+patches. Retrained models include ``cnniqa``, ``dbcnn``, ``hyperiqa``,
+``nima`` and ``nima-vgg16-ava``.
 
 Performance on FR benchmarks
 ----------------------------------------
@@ -56,8 +67,21 @@ Performance on image aesthetic benchmarks
     :file: ../tests/IAA_benchmark_results.csv
 
 
-Results Calibration
+Performance on face benchmarks
 ----------------------------------------
+
+.. csv-table:: Face benchmark
+    :header-rows: 1
+    :file: ../tests/Face_benchmark_results.csv
+
+Implementation calibration
+----------------------------------------
+
+Calibration checks agreement with reference implementations on nine
+bundled image pairs. Compare each reference row with the corresponding
+PyIQA row. A smaller mean absolute error (MAE) indicates closer numerical
+agreement. Run ``make test_cal`` from the checkout to update
+``ResultsCalibra/calibration_summary.csv``.
 
 .. csv-table:: Calibration
     :header-rows: 1

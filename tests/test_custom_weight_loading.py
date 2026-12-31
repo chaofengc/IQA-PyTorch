@@ -1,3 +1,5 @@
+"""Tests for loading locally provided pretrained weights without downloads."""
+
 import sys
 import types
 
@@ -12,6 +14,7 @@ from pyiqa.archs.qrealign import qrealign_compat
 def test_musiq_ava_loads_local_pretrained_model_path_without_downloading(
     monkeypatch, tmp_path
 ):
+    """Test that MUSIQ AVA loads a local checkpoint without downloading."""
     # Construct a 10-class AVA-shaped MUSIQ state dict completely offline.
     template = MUSIQ(num_class=10, pretrained=False)
     ckpt_path = tmp_path / 'musiq_ava_local.pth'
@@ -40,6 +43,7 @@ def test_musiq_ava_loads_local_pretrained_model_path_without_downloading(
 
 
 def test_qrealign_accepts_local_pretrained_model_path(monkeypatch, tmp_path):
+    """Test that Q-ReAlign loads processor and model from a local directory."""
     local_dir = tmp_path / 'Q-ReAlign-Mini-0.8B'
     local_dir.mkdir()
     seen_paths = []
@@ -80,6 +84,7 @@ def test_qrealign_accepts_local_pretrained_model_path(monkeypatch, tmp_path):
 
 
 def test_qalign_accepts_local_pretrained_model_path(monkeypatch, tmp_path):
+    """Test that Q-Align loads model and processor from a local directory."""
     local_dir = tmp_path / 'one-align'
     local_dir.mkdir()
     seen_paths = []

@@ -52,7 +52,19 @@ def _features(image, table):
 
 @ARCH_REGISTRY.register()
 class BLIINDS2(nn.Module):
+    """BLIINDS-II no-reference image quality metric.
+
+    Predicts a DMOS-like quality score from natural scene statistics and DCT
+    subband features using the MVG distance predictor from the LIVE release.
+    """
+
     def __init__(self, pretrained_model_path=None):
+        """Initialize the predictor and load the released coefficients.
+
+        Args:
+            pretrained_model_path (str, optional): Path to the released BLIINDS2
+                archive. Downloaded automatically when omitted.
+        """
         super().__init__()
         path = pretrained_model_path or load_file_from_url(
             _URL, file_name='BLIINDS2-8ca2986f.zip'
@@ -71,12 +83,28 @@ class BLIINDS2(nn.Module):
         self.register_buffer('table', ggd_ratio_table(30))
 
     def features(self, x):
+        """Extract multi-scale BLIINDS-II features from a batch of images.
+
+        Args:
+            x (torch.Tensor): Input images with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: Concatenated feature vectors from all pyramid scales.
+        """
         if min(x.shape[-2:]) < 4:
             raise ValueError('BLIINDS-II needs three nonempty scales.')
         pyramid = gaussian_pyramid(matlab_gray(x))
         return torch.cat([_features(image, self.table) for image in pyramid], dim=1)
 
     def forward(self, x):
+        """Predict BLIINDS-II scores for a batch of images.
+
+        Args:
+            x (torch.Tensor): Input images with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: Predicted quality scores with shape (N,).
+        """
         features = self.features(x)
         grid = torch.arange(1, 100.5, 0.5, device=x.device, dtype=x.dtype)
         diff = (

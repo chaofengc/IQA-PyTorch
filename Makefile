@@ -13,15 +13,33 @@ build_dist:
 release:
 	python -m twine upload dist/*
 
-# lint:
-# 	flake8 pyiqa/ --count --max-line-length=127 --ignore=W293,W503,W504,E126,E741
-
 # test calibration and forward inference
 test: test_forward test_cal
-test_all: test_forward test_cal test_cs test_grad test_dataset 
+test_all:
+	python -m pytest tests -v
+
+.PHONY: lint test_fast test_integration test_all test_cal
+
+lint:
+	ruff check .
+
+test_fast:
+	HF_HUB_OFFLINE=1 python -m pytest tests -q --strict-markers -m "not (slow or network or gpu or dataset or calibration)"
+
+# Keep the nightly download and memory requirements bounded on CPU runners.
+test_integration:
+	python -m pytest -q \
+		tests/test_face_align_parity.py \
+		'tests/test_metric_general.py::test_forward[lpips]' \
+		'tests/test_metric_general.py::test_forward[musiq]' \
+		'tests/test_metric_general.py::test_forward[niqe]' \
+		'tests/test_metric_general.py::test_gradient_backward[lpips]' \
+		'tests/test_metric_general.py::test_gradient_backward[ssim]' \
+		'tests/test_metric_general.py::test_cpu_gpu_consistency[psnr]' \
+		'tests/test_metric_general.py::test_cpu_gpu_consistency[lpips]'
 
 test_cal:
-	pytest tests/ -m calibration -v
+	python -m pytest tests/ -m calibration -v
 
 test_forward:
 	pytest tests/test_metric_general.py::test_forward -v  

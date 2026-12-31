@@ -1,3 +1,5 @@
+"""Tests for LIQE spatial patch sampling during training."""
+
 from unittest.mock import Mock
 
 import pytest
@@ -8,6 +10,7 @@ from pyiqa.archs.liqe_arch import LIQE
 
 @pytest.mark.parametrize('batch_size,patches_per_image', [(1, 2), (2, 1)])
 def test_training_samples_spatial_patches(batch_size, patches_per_image):
+    """Test that training samples the expected spatial patch per image."""
     # Keep the real forward path through patch selection, but skip CLIP weights.
     model = LIQE.__new__(LIQE)
     torch.nn.Module.__init__(model)

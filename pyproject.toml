@@ -38,13 +38,13 @@ Issues = "https://github.com/chaofengc/IQA-PyTorch/issues"
 pyiqa = "pyiqa.pyiqa_cmd:main"
 pyiqa-gmad = "pyiqa.gmad_test:main"
 
-# Development-only tooling. Kept out of requirements.txt so that it is not
-# installed into end users' environments via `pip install pyiqa`.
-# Install with: pip install -e ".[dev]"
 [project.optional-dependencies]
+train = [
+    "tensorboard",
+    "wandb",
+]
 dev = [
     "pre-commit",
-    "pytest",
     "ruff",
     "yapf",
 ]
@@ -73,6 +73,16 @@ local_scheme = "no-local-version" # removes +gSHA.dYYYYMMDD
 fallback_version = "0.0.0"
 
 # Developer tool configurations (from setup.cfg)
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E9", "F811", "F821", "F823"]
+
+[tool.ruff.format]
+quote-style = "single"
+
 [tool.flake8]
 ignore = [
     "W503",  # line break before binary operator
@@ -92,7 +102,12 @@ blank_line_before_nested_class_or_def = true
 split_before_expression_after_opening_paren = true
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 markers = [
+    "slow: expensive sweeps or dataset tests",
+    "network: may download pretrained weights or datasets",
+    "gpu: requires CUDA or MPS for accelerator comparisons",
+    "dataset: needs external IQA datasets",
     "calibration: tests that compare metric outputs against official calibration references",
 ]
 filterwarnings = [

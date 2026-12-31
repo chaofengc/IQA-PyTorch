@@ -1,3 +1,5 @@
+"""Generate AVA dataset metadata and train/validation/test splits."""
+
 import os
 import numpy as np
 from PIL import Image

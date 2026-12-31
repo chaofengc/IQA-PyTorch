@@ -51,8 +51,11 @@ This is a comprehensive image quality assessment (IQA) toolbox built with **pure
 ### Installation
 
 ```bash
-# Install with pip
+# Install all metrics, evaluation and test dependencies
 pip install pyiqa
+
+# Also install training dependencies
+pip install "pyiqa[train]"
 
 # Install faster with uv
 pip install uv
@@ -65,18 +68,26 @@ pip install git+https://github.com/chaofengc/IQA-PyTorch.git
 # Install with git clone
 git clone https://github.com/chaofengc/IQA-PyTorch.git
 cd IQA-PyTorch
-pip install -e .          # or: pip install -e ".[dev]" to also get pytest/ruff/pre-commit
+pip install -e .          # all metrics and tests
+pip install -e ".[train]" # also install training dependencies
 ```
 
 ### Basic Usage 
 
-You can simply use the package with commandline interface. 
+Run the installed `pyiqa` command or use `python -m pyiqa.pyiqa_cmd` from a checkout.
+
 ```bash
 # list all available metrics
 pyiqa -ls
 
-# test with default settings
-pyiqa [metric_name(s)] -t [image_path or dir] -r [image_path or dir] --device [cuda or cpu] --verbose
+# inspect a metric without downloading weights
+pyiqa --info lpips
+
+# Evaluate multiple metrics on the included images
+pyiqa psnr ssim entropy -t ResultsCalibra/dist_dir -r ResultsCalibra/ref_dir --batch-size 4 -o scores.json
+
+# Load one model at a time with two image loader workers
+pyiqa musiq niqe -t images/ --sequential --num-workers 2 -o scores.csv
 
 # Compare two sets of images with DINOv2 features
 pyiqa fid_dinov2 -t generated/ -r reference/ --device cpu
@@ -84,7 +95,27 @@ pyiqa fid_dinov2 -t generated/ -r reference/ --device cpu
 
 Each of `fid`, `sfid`, and `fid_dinov2` returns one score for the two folders.
 Their image counts can differ. If the same command also requests a paired
-metric such as `psnr`, the folders must contain matching image pairs.
+metric such as `psnr`, both folders must contain the same relative image paths,
+including extensions and subdirectories. The CLI reports missing and extra paths
+before loading models. Two explicitly specified files can have different names.
+
+#### Batching and output
+
+Image metrics share decoded inputs by default. Use `--sequential` to load one
+metric at a time when model memory is limited. This reads the images again for
+each metric. Use `--device` to select a device such as `cpu`, `cuda`, or `mps`.
+
+- `--batch-size` defaults to 1 for image metrics. Within each batch, the loader
+  groups matching shapes without resizing or padding and restores sorted path
+  order in the results. Use 1 for metrics that only support single images.
+- `--num-workers` defaults to 0 for image metrics, which decodes images in the
+  main process. FID and Inception Score keep their own loader defaults unless
+  you explicitly set these options.
+- `--verbose` prints per-image scores. `--output` always saves individual scores
+  and summaries. JSON contains an `images` list and a `summary` object. CSV uses
+  `metric,target,reference,statistic,value` columns with separate summary rows.
+  Non-finite scores appear as JSON `null` or empty CSV values. Folder metrics
+  only produce summary values.
 
 ### Advanced Usage with Codes
 
@@ -94,8 +125,10 @@ metric such as `psnr`, the folders must contain matching image pairs.
 import pyiqa
 import torch
 
-# list all available metrics
-print(pyiqa.list_models())
+# inspect defaults and find batched losses without loading models
+print(pyiqa.get_metric_info('lpips'))
+print(pyiqa.list_models(metric_mode='NR', differentiable=True, supports_batch=True))
+print(pyiqa.list_models(input_type='folder_pair'))
 
 device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
@@ -121,7 +154,9 @@ score = fid_metric('./ResultsCalibra/dist_dir/', dataset_name="FFHQ", dataset_re
 
 #### Use as loss functions
 
-Note that gradient propagation is disabled by default. Set `as_loss=True` to enable it as a loss function. **Not all metrics support backpropagation, please refer to [Model Cards](docs/ModelCard.md) and be sure that you are using it in a `lower_better` way.**
+Gradients are disabled by default. Set `as_loss=True` for metrics that support
+target-image gradients. Check the [metric reference](docs/metric_reference.md)
+for batch support, size constraints and score direction before choosing a loss.
 ```python
 lpips_loss = pyiqa.create_metric('lpips', device=device, as_loss=True)
 
@@ -130,6 +165,10 @@ loss = 1 - ssim_loss(img_tensor_x, img_tensor_y)   # ssim is not lower better
 ```
 
 A scalar `loss_weight` scales the result after `loss_reduction`. For example, `loss_weight=0.5` halves both the loss and its gradients.
+
+For scores shaped `(N,)` or `(N, 1)`, pass a tensor of `N` weights on the same
+device as the scores. The default weighted mean divides the sum of weighted scores
+by the sum of weights. Use `loss_reduction='none'` to keep each weighted score.
 
 #### Use custom settings and weights 
 
@@ -144,10 +183,13 @@ iqa_metric.load_weights('path/to/weights.pth', weight_keys='params')
 
 #### Example test script
 
-Example test script with input directory/images and reference directory/images. 
+The demo uses the same evaluator. Its `--save_file` option preserves the original
+headerless filename and score CSV for one image metric. Use `--output` for the
+structured formats above.
+
 ```bash
 # example for FR metric with dirs
-python inference_iqa.py -m LPIPS[or lpips] -t ./ResultsCalibra/dist_dir[dist_img] -r ./ResultsCalibra/ref_dir[ref_img]
+python inference_iqa.py -m lpips -t ./ResultsCalibra/dist_dir -r ./ResultsCalibra/ref_dir
 
 # example for NR metric with single image
 python inference_iqa.py -m brisque -t ./ResultsCalibra/dist_dir/I03.bmp
@@ -239,6 +281,28 @@ print(dataset[0]['img'].shape)
 
 Please refer to the [results calibration](./ResultsCalibra/ResultsCalibra.md) to verify the correctness of the python implementations compared with official scripts in matlab or python.
 
+### Running tests
+
+From a checkout, run `pip install -e ".[dev]"`. Run `pre-commit install` to enable
+Ruff linting and formatting on staged Python files in your development environment.
+
+| Command | Coverage | When CI runs it |
+| --- | --- | --- |
+| `make lint test_fast` | Ruff and offline regression tests | Pull requests, main pushes and every other test run |
+| `make test_integration` | Selected pretrained metrics, gradients and accelerator comparisons | Nightly at 03:27 UTC |
+| `make test_cal` | Official and MATLAB reference scores, updates `ResultsCalibra/calibration_summary.csv` | Version tags matching `v*` |
+| `make test_all` | All tests, including large models and external datasets | Local only |
+
+Before publishing a release, select **Tests → Run workflow → calibration** in
+GitHub Actions. The workflow uploads the calibration summary. You can also
+select **integration** to run the nightly checks manually.
+
+The default runner uses CPU. To include nightly CUDA or MPS comparisons, set the
+repository variable `IQA_GPU_RUNNER` to a trusted Linux or macOS runner label with
+Python, accelerator-enabled PyTorch and torchvision installed. Accelerator checks
+skip on CPU. Use pytest markers `slow`, `network`, `dataset`, `gpu` and
+`calibration` to select specific groups locally.
+
 ### ⏬ Download Benchmark Datasets
 
 For convenience, we upload all related datasets to [huggingface IQA-Toolbox-Dataset](https://huggingface.co/datasets/chaofengc/IQA-Toolbox-Datasets), and corresponding meta information files to [huggingface IQA-Toolbox-Dataset-metainfo](https://huggingface.co/datasets/chaofengc/IQA-Toolbox-Datasets-metainfo). 
@@ -322,7 +386,9 @@ python benchmark_results.py --metric_opt options/example_benchmark_metric_opts.y
 
 ## :hammer_and_wrench: Train
 
-
+Run `pip install "pyiqa[train]"` or `pip install -e ".[train]"` from a
+checkout. This adds TensorBoard and Weights & Biases. W&B logging only starts
+when a project is configured.
 
 ### Example Train Script
 

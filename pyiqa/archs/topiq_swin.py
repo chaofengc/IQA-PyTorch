@@ -1,4 +1,5 @@
-"""Swin Transformer
+"""Swin Transformer implementation.
+
 A PyTorch impl of : `Swin Transformer: Hierarchical Vision Transformer using Shifted Windows`
     - https://arxiv.org/pdf/2103.14030
 
@@ -22,6 +23,7 @@ from typing import Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from timm.data import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
 from timm.models._builder import build_model_with_cfg
@@ -154,7 +156,7 @@ def resize_pos_embed(posemb, posemb_new, num_prefix_tokens=1, gs_new=()):
 
 
 def checkpoint_filter_fn(state_dict, model, adapt_layer_scale=False):
-    """convert patch embedding weight from manual patchify + linear proj to conv"""
+    """Convert patch embedding weight from manual patchify + linear proj to conv."""
     import re
 
     out_dict = {}
@@ -163,7 +165,7 @@ def checkpoint_filter_fn(state_dict, model, adapt_layer_scale=False):
         state_dict = state_dict['model']
 
     if 'visual.class_embedding' in state_dict:
-        return _convert_openai_clip(state_dict, model)
+        raise ValueError('OpenAI CLIP checkpoints are incompatible with TOPIQ Swin')
 
     for k, v in state_dict.items():
         if 'patch_embed.proj.weight' in k and len(v.shape) < 4:
@@ -191,13 +193,14 @@ def checkpoint_filter_fn(state_dict, model, adapt_layer_scale=False):
 
 
 def window_partition(x, window_size: int):
-    """
+    """Partition the input feature map into flattened windows.
+
     Args:
-        x: (B, H, W, C)
-        window_size (int): window size
+        x: Input feature map with shape (B, H, W, C).
+        window_size (int): Window size.
 
     Returns:
-        windows: (num_windows*B, window_size, window_size, C)
+        torch.Tensor: Windows with shape (num_windows*B, window_size, window_size, C).
     """
     B, H, W, C = x.shape
     x = x.view(B, H // window_size, window_size, W // window_size, window_size, C)
@@ -208,15 +211,16 @@ def window_partition(x, window_size: int):
 
 
 def window_reverse(windows, window_size: int, H: int, W: int):
-    """
+    """Reverse window partition back to the feature-map layout.
+
     Args:
-        windows: (num_windows*B, window_size, window_size, C)
-        window_size (int): Window size
-        H (int): Height of image
-        W (int): Width of image
+        windows: Windows with shape (num_windows*B, window_size, window_size, C).
+        window_size (int): Window size.
+        H (int): Height of image.
+        W (int): Width of image.
 
     Returns:
-        x: (B, H, W, C)
+        torch.Tensor: Feature map with shape (B, H, W, C).
     """
     B = int(windows.shape[0] / (H * W / window_size / window_size))
     x = windows.view(
@@ -253,6 +257,7 @@ def get_relative_position_index(win_h, win_w):
 
 class WindowAttention(nn.Module):
     r"""Window based multi-head self attention (W-MSA) module with relative position bias.
+
     It supports both of shifted and non-shifted window.
 
     Args:
@@ -329,10 +334,14 @@ class WindowAttention(nn.Module):
         return relative_position_bias.unsqueeze(0)
 
     def forward(self, x, mask: Optional[torch.Tensor] = None):
-        """
+        """Run window-based multi-head self attention on the input features.
+
         Args:
-            x: input features with shape of (num_windows*B, N, C)
-            mask: (0/-inf) mask with shape of (num_windows, Wh*Ww, Wh*Ww) or None
+            x: Input features with shape of (num_windows*B, N, C).
+            mask: (0/-inf) mask with shape of (num_windows, Wh*Ww, Wh*Ww) or None.
+
+        Returns:
+            torch.Tensor: Attention output with shape of (num_windows*B, N, C).
         """
         B_, N, C = x.shape
         qkv = self.qkv(x).reshape(B_, N, 3, self.num_heads, -1).permute(2, 0, 3, 1, 4)
@@ -560,8 +569,13 @@ class PatchMerging(nn.Module):
         self.reduction = nn.Linear(4 * dim, self.out_dim, bias=False)
 
     def forward(self, x):
-        """
-        x: B, H*W, C
+        """Merge 2x2 spatial patches to downsample the token sequence.
+
+        Args:
+            x: Input tokens with shape (B, H*W, C).
+
+        Returns:
+            torch.Tensor: Downsampled tokens with shape (B, H*W//4, out_dim).
         """
         H, W = self.input_resolution
         B, L, C = x.shape
@@ -684,7 +698,8 @@ class BasicLayer(nn.Module):
             Transformed tensor or feature representation; shape follows the layer configuration.
         """
         if self.grad_checkpointing and not torch.jit.is_scripting():
-            x = checkpoint_seq(self.blocks, x)
+            for block in self.blocks:
+                x = checkpoint(block, x, use_reentrant=False)
         else:
             x = self.blocks(x)
         if self.downsample is not None:
@@ -693,7 +708,8 @@ class BasicLayer(nn.Module):
 
 
 class SwinTransformer(nn.Module):
-    r"""Swin Transformer
+    r"""Swin Transformer.
+
         A PyTorch impl of : `Swin Transformer: Hierarchical Vision Transformer using Shifted Windows`  -
           https://arxiv.org/pdf/2103.14030
 
@@ -979,7 +995,7 @@ def _create_swin_transformer(variant, pretrained=False, **kwargs):
 
 
 def swin_base_patch4_window12_384(pretrained=False, **kwargs):
-    """Swin-B @ 384x384, pretrained ImageNet-22k, fine tune 1k"""
+    """Swin-B @ 384x384, pretrained ImageNet-22k, fine tune 1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=12,
@@ -994,7 +1010,7 @@ def swin_base_patch4_window12_384(pretrained=False, **kwargs):
 
 
 def swin_base_patch4_window7_224(pretrained=False, **kwargs):
-    """Swin-B @ 224x224, pretrained ImageNet-22k, fine tune 1k"""
+    """Swin-B @ 224x224, pretrained ImageNet-22k, fine tune 1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1009,7 +1025,7 @@ def swin_base_patch4_window7_224(pretrained=False, **kwargs):
 
 
 def swin_large_patch4_window12_384(pretrained=False, **kwargs):
-    """Swin-L @ 384x384, pretrained ImageNet-22k, fine tune 1k"""
+    """Swin-L @ 384x384, pretrained ImageNet-22k, fine tune 1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=12,
@@ -1024,7 +1040,7 @@ def swin_large_patch4_window12_384(pretrained=False, **kwargs):
 
 
 def swin_large_patch4_window7_224(pretrained=False, **kwargs):
-    """Swin-L @ 224x224, pretrained ImageNet-22k, fine tune 1k"""
+    """Swin-L @ 224x224, pretrained ImageNet-22k, fine tune 1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1039,7 +1055,7 @@ def swin_large_patch4_window7_224(pretrained=False, **kwargs):
 
 
 def swin_small_patch4_window7_224(pretrained=False, **kwargs):
-    """Swin-S @ 224x224, trained ImageNet-1k"""
+    """Swin-S @ 224x224, trained ImageNet-1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1054,7 +1070,7 @@ def swin_small_patch4_window7_224(pretrained=False, **kwargs):
 
 
 def swin_tiny_patch4_window7_224(pretrained=False, **kwargs):
-    """Swin-T @ 224x224, trained ImageNet-1k"""
+    """Swin-T @ 224x224, trained ImageNet-1k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1069,7 +1085,7 @@ def swin_tiny_patch4_window7_224(pretrained=False, **kwargs):
 
 
 def swin_base_patch4_window12_384_in22k(pretrained=False, **kwargs):
-    """Swin-B @ 384x384, trained ImageNet-22k"""
+    """Swin-B @ 384x384, trained ImageNet-22k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=12,
@@ -1084,7 +1100,7 @@ def swin_base_patch4_window12_384_in22k(pretrained=False, **kwargs):
 
 
 def swin_base_patch4_window7_224_in22k(pretrained=False, **kwargs):
-    """Swin-B @ 224x224, trained ImageNet-22k"""
+    """Swin-B @ 224x224, trained ImageNet-22k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1099,7 +1115,7 @@ def swin_base_patch4_window7_224_in22k(pretrained=False, **kwargs):
 
 
 def swin_large_patch4_window12_384_in22k(pretrained=False, **kwargs):
-    """Swin-L @ 384x384, trained ImageNet-22k"""
+    """Swin-L @ 384x384, trained ImageNet-22k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=12,
@@ -1114,7 +1130,7 @@ def swin_large_patch4_window12_384_in22k(pretrained=False, **kwargs):
 
 
 def swin_large_patch4_window7_224_in22k(pretrained=False, **kwargs):
-    """Swin-L @ 224x224, trained ImageNet-22k"""
+    """Swin-L @ 224x224, trained ImageNet-22k."""
     model_kwargs = dict(
         patch_size=4,
         window_size=7,
@@ -1129,7 +1145,7 @@ def swin_large_patch4_window7_224_in22k(pretrained=False, **kwargs):
 
 
 def swin_s3_tiny_224(pretrained=False, **kwargs):
-    """Swin-S3-T @ 224x224, ImageNet-1k. https://arxiv.org/abs/2111.14725"""
+    """Swin-S3-T @ 224x224, ImageNet-1k. https://arxiv.org/abs/2111.14725."""
     model_kwargs = dict(
         patch_size=4,
         window_size=(7, 7, 14, 7),
@@ -1144,7 +1160,7 @@ def swin_s3_tiny_224(pretrained=False, **kwargs):
 
 
 def swin_s3_small_224(pretrained=False, **kwargs):
-    """Swin-S3-S @ 224x224, trained ImageNet-1k. https://arxiv.org/abs/2111.14725"""
+    """Swin-S3-S @ 224x224, trained ImageNet-1k. https://arxiv.org/abs/2111.14725."""
     model_kwargs = dict(
         patch_size=4,
         window_size=(14, 14, 14, 7),
@@ -1159,7 +1175,7 @@ def swin_s3_small_224(pretrained=False, **kwargs):
 
 
 def swin_s3_base_224(pretrained=False, **kwargs):
-    """Swin-S3-B @ 224x224, trained ImageNet-1k. https://arxiv.org/abs/2111.14725"""
+    """Swin-S3-B @ 224x224, trained ImageNet-1k. https://arxiv.org/abs/2111.14725."""
     model_kwargs = dict(
         patch_size=4,
         window_size=(7, 7, 14, 7),

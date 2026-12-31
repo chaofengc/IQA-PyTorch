@@ -1,3 +1,5 @@
+"""Image transforms for IQA datasets."""
+
 import cv2
 import random
 from PIL import Image
@@ -10,6 +12,15 @@ from pyiqa.archs.arch_util import to_2tuple
 
 
 def transform_mapping(key, args):
+    """Return transform instances matching the given transform key.
+
+    Args:
+        key (str): Name of the transform.
+        args: Transform arguments; a mapping is passed as keyword arguments.
+
+    Returns:
+        list: Instantiated transforms, or an empty list for unknown keys.
+    """
     transform_classes = {
         'random_crop': PairedRandomCrop,
         'center_crop': PairedCenterCrop,
@@ -41,15 +52,31 @@ def _is_pair(x):
 
 
 class PairedToTensor(tf.ToTensor):
-    """Pair version of to tensor"""
+    """Convert paired images to tensors."""
 
     def to_tensor(self, x):
+        """Convert a single image to a tensor, passing tensors through.
+
+        Args:
+            x: Image or tensor to convert.
+
+        Returns:
+            torch.Tensor: Converted tensor.
+        """
         if isinstance(x, torch.Tensor):
             return x
         else:
             return super().__call__(x)
 
     def __call__(self, imgs):
+        """Convert paired images or a single image to tensors.
+
+        Args:
+            imgs: Image or list of images to convert.
+
+        Returns:
+            list[torch.Tensor] | torch.Tensor: Converted image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 imgs[i] = self.to_tensor(imgs[i])
@@ -59,9 +86,17 @@ class PairedToTensor(tf.ToTensor):
 
 
 class PairedCenterCrop(tf.CenterCrop):
-    """Pair version of center crop"""
+    """Apply center crop consistently to paired images."""
 
     def forward(self, imgs):
+        """Center-crop paired images or a single image.
+
+        Args:
+            imgs: Image or list of images to crop.
+
+        Returns:
+            list | PIL.Image | None: Cropped image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 imgs[i] = super().forward(imgs[i])
@@ -71,7 +106,7 @@ class PairedCenterCrop(tf.CenterCrop):
 
 
 class PairedRandomCrop(tf.RandomCrop):
-    """Pair version of random crop"""
+    """Apply random crop consistently to paired images."""
 
     def _pad(self, img):
         if self.padding is not None:
@@ -89,6 +124,14 @@ class PairedRandomCrop(tf.RandomCrop):
         return img
 
     def forward(self, imgs):
+        """Randomly crop paired images using the same crop position.
+
+        Args:
+            imgs: Image or list of images to crop.
+
+        Returns:
+            list | PIL.Image | None: Cropped image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 imgs[i] = self._pad(imgs[i])
@@ -102,9 +145,17 @@ class PairedRandomCrop(tf.RandomCrop):
 
 
 class PairedRandomErasing(tf.RandomErasing):
-    """Pair version of random erasing"""
+    """Apply random erasing consistently to paired images."""
 
     def forward(self, imgs):
+        """Randomly erase the same region from paired images.
+
+        Args:
+            imgs: Image or list of images to erase from.
+
+        Returns:
+            list | PIL.Image | None: Erased image(s).
+        """
         if _is_pair(imgs):
             if torch.rand(1) < self.p:
                 # cast self.value to script acceptable type
@@ -134,9 +185,17 @@ class PairedRandomErasing(tf.RandomErasing):
 
 
 class PairedRandomHorizontalFlip(tf.RandomHorizontalFlip):
-    """Pair version of random hflip"""
+    """Apply random horizontal flip consistently to paired images."""
 
     def forward(self, imgs):
+        """Randomly flip paired images horizontally with the same decision.
+
+        Args:
+            imgs: Image or list of images to flip.
+
+        Returns:
+            list | PIL.Image | None: Flipped image(s).
+        """
         if _is_pair(imgs):
             if torch.rand(1) < self.p:
                 for i in range(len(imgs)):
@@ -147,9 +206,17 @@ class PairedRandomHorizontalFlip(tf.RandomHorizontalFlip):
 
 
 class PairedRandomVerticalFlip(tf.RandomVerticalFlip):
-    """Pair version of random vflip"""
+    """Apply random vertical flip consistently to paired images."""
 
     def forward(self, imgs):
+        """Randomly flip paired images vertically with the same decision.
+
+        Args:
+            imgs: Image or list of images to flip.
+
+        Returns:
+            list | PIL.Image | None: Flipped image(s).
+        """
         if _is_pair(imgs):
             if torch.rand(1) < self.p:
                 for i in range(len(imgs)):
@@ -160,13 +227,26 @@ class PairedRandomVerticalFlip(tf.RandomVerticalFlip):
 
 
 class PairedRandomRot90(torch.nn.Module):
-    """Pair version of random 90 rotation"""
+    """Apply random 90-degree rotation consistently to paired images."""
 
     def __init__(self, p=0.5):
+        """Initialize the transform.
+
+        Args:
+            p (float): Probability of rotating. Default: 0.5.
+        """
         super().__init__()
         self.p = p
 
     def forward(self, imgs):
+        """Randomly rotate paired images by 90 degrees with the same decision.
+
+        Args:
+            imgs: Image or list of images to rotate.
+
+        Returns:
+            list | PIL.Image | None: Rotated image(s).
+        """
         if _is_pair(imgs):
             if torch.rand(1) < self.p:
                 for i in range(len(imgs)):
@@ -179,9 +259,17 @@ class PairedRandomRot90(torch.nn.Module):
 
 
 class PairedResize(tf.Resize):
-    """Pair version of resize"""
+    """Apply resize consistently to paired images."""
 
     def forward(self, imgs):
+        """Resize paired images or a single image.
+
+        Args:
+            imgs: Image or list of images to resize.
+
+        Returns:
+            list | PIL.Image | None: Resized image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 imgs[i] = super().forward(imgs[i])
@@ -191,9 +279,17 @@ class PairedResize(tf.Resize):
 
 
 class PairedAdaptiveResize(tf.Resize):
-    """ARP preserved resize when necessary"""
+    """Apply aspect-ratio-preserving resize when necessary."""
 
     def forward(self, imgs):
+        """Resize images whose shorter side is below the target size.
+
+        Args:
+            imgs: Image or list of images to resize.
+
+        Returns:
+            list | PIL.Image | None: Resized image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 tmpimg = imgs[i]
@@ -211,11 +307,18 @@ class PairedAdaptiveResize(tf.Resize):
 
 
 class PairedRandomARPResize(torch.nn.Module):
-    """Pair version of resize"""
+    """Randomly resize paired images while preserving aspect ratio."""
 
     def __init__(
         self, size_range, interpolation=tf.InterpolationMode.BILINEAR, antialias=None
     ):
+        """Initialize the transform.
+
+        Args:
+            size_range (Sequence[int]): Inclusive range of random sizes.
+            interpolation: Interpolation mode for resizing.
+            antialias: Antialiasing flag. Default: None.
+        """
         super().__init__()
         self.interpolation = interpolation
         self.antialias = antialias
@@ -226,6 +329,14 @@ class PairedRandomARPResize(torch.nn.Module):
             )
 
     def forward(self, imgs):
+        """Randomly resize paired images to the same size.
+
+        Args:
+            imgs: Image or list of images to resize.
+
+        Returns:
+            list | PIL.Image | None: Resized image(s).
+        """
         min_size, max_size = sorted(self.size_range)
         target_size = random.randint(min_size, max_size)
         if _is_pair(imgs):
@@ -237,11 +348,18 @@ class PairedRandomARPResize(torch.nn.Module):
 
 
 class PairedRandomSquareResize(torch.nn.Module):
-    """Pair version of resize"""
+    """Randomly resize paired images to a square size."""
 
     def __init__(
         self, size_range, interpolation=tf.InterpolationMode.BILINEAR, antialias=None
     ):
+        """Initialize the transform.
+
+        Args:
+            size_range (Sequence[int]): Inclusive range of random sizes.
+            interpolation: Interpolation mode for resizing.
+            antialias: Antialiasing flag. Default: None.
+        """
         super().__init__()
         self.interpolation = interpolation
         self.antialias = antialias
@@ -252,6 +370,14 @@ class PairedRandomSquareResize(torch.nn.Module):
             )
 
     def forward(self, imgs):
+        """Randomly resize paired images to the same square size.
+
+        Args:
+            imgs: Image or list of images to resize.
+
+        Returns:
+            list | PIL.Image | None: Resized image(s).
+        """
         min_size, max_size = sorted(self.size_range)
         target_size = random.randint(min_size, max_size)
         target_size = (target_size, target_size)
@@ -264,15 +390,30 @@ class PairedRandomSquareResize(torch.nn.Module):
 
 
 class PairedAdaptivePadding(torch.nn.Module):
-    """Pair version of resize"""
+    """Pad paired images adaptively to a target size."""
 
     def __init__(self, target_size, fill=0, padding_mode='constant'):
+        """Initialize the transform.
+
+        Args:
+            target_size (int | tuple[int, int]): Target spatial size.
+            fill: Fill value used for padding. Default: 0.
+            padding_mode (str): Padding mode. Default: 'constant'.
+        """
         super().__init__()
         self.target_size = to_2tuple(target_size)
         self.fill = fill
         self.padding_mode = padding_mode
 
     def get_padding(self, x):
+        """Compute symmetric padding for a single image.
+
+        Args:
+            x: PIL image used to compute the padding.
+
+        Returns:
+            tuple[int, int, int, int]: Padding as (left, top, right, bottom).
+        """
         w, h = x.size
         th, tw = self.target_size
         assert th >= h and tw >= w, (
@@ -289,6 +430,14 @@ class PairedAdaptivePadding(torch.nn.Module):
         return (pad_l, pad_t, pad_r, pad_b)
 
     def forward(self, imgs):
+        """Pad paired images or a single image to the target size.
+
+        Args:
+            imgs: Image or list of images to pad.
+
+        Returns:
+            list | PIL.Image | None: Padded image(s).
+        """
         if _is_pair(imgs):
             for i in range(len(imgs)):
                 padding = self.get_padding(imgs[i])
@@ -330,8 +479,8 @@ def augment(imgs, hflip=True, rotation=True, flows=None, return_status=False):
         imgs (list[ndarray] | ndarray): Images to be augmented. If the input
             is an ndarray, it will be transformed to a list.
         hflip (bool): Horizontal flip. Default: True.
-        rotation (bool): Ratotation. Default: True.
-        flows (list[ndarray]: Flows to be augmented. If the input is an
+        rotation (bool): Rotation. Default: True.
+        flows (list[ndarray]): Flows to be augmented. If the input is an
             ndarray, it will be transformed to a list.
             Dimension is (h, w, 2). Default: None.
         return_status (bool): Return the status of flip and rotation.
@@ -340,7 +489,6 @@ def augment(imgs, hflip=True, rotation=True, flows=None, return_status=False):
     Returns:
         list[ndarray] | ndarray: Augmented images and flows. If returned
             results only have one element, just return ndarray.
-
     """
     hflip = hflip and random.random() < 0.5
     vflip = rotation and random.random() < 0.5
@@ -397,6 +545,9 @@ def img_rotate(img, angle, center=None, scale=1.0):
         center (tuple[int]): Rotation center. If the center is None,
             initialize it as the center of the image. Default: None.
         scale (float): Isotropic scale factor. Default: 1.0.
+
+    Returns:
+        ndarray: Rotated image.
     """
     (h, w) = img.shape[:2]
 

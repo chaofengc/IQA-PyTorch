@@ -1,3 +1,5 @@
+"""Image reading, writing, and conversion utilities."""
+
 import cv2
 import math
 import numpy as np
@@ -11,6 +13,14 @@ import torchvision.transforms.functional as TF
 
 
 def is_image_file(filename):
+    """Return whether a filename has a registered image extension.
+
+    Args:
+        filename (str): File name or path to check.
+
+    Returns:
+        bool: Whether the extension is registered with PIL.
+    """
     return any(
         filename.lower().endswith(extension)
         for extension in Image.registered_extensions()
@@ -30,8 +40,43 @@ def scandir_images(dir, max_dataset_size=float('inf'), followlinks=True):
     return sorted(images[: min(max_dataset_size, len(images))])
 
 
+def image_paths(target, ref=None):
+    """Collect images, pairing directories by exact relative path when needed."""
+    if not os.path.isdir(target):
+        if not os.path.isfile(target):
+            raise ValueError(f'Target file does not exist: {target}')
+        if ref is not None and not os.path.isfile(ref):
+            raise ValueError(f'Expected a reference file: {ref}')
+        return [target], [ref] if ref is not None else None
+
+    targets = scandir_images(target)
+    if not targets:
+        raise ValueError(f'No images found in {target}')
+    if ref is None:
+        return targets, None
+    if not os.path.isdir(ref):
+        raise ValueError(f'Expected a reference directory: {ref}')
+
+    names = [os.path.relpath(path, target) for path in targets]
+    references = {os.path.relpath(path, ref): path for path in scandir_images(ref)}
+    target_names = set(names)
+    missing = target_names - references.keys()
+    extra = references.keys() - target_names
+    if missing or extra:
+        problems = []
+        for label, paths in [
+            ('Missing references', missing),
+            ('Extra references', extra),
+        ]:
+            if paths:
+                examples = ', '.join(sorted(paths)[:5])
+                problems.append(f'{label} ({len(paths)}): {examples}')
+        raise ValueError('; '.join(problems))
+    return targets, [references[name] for name in names]
+
+
 def imread2pil(img_source, rgb=False):
-    """Read image to tensor.
+    """Read an image source into a PIL image.
 
     Args:
         img_source (str, bytes, or PIL.Image): image filepath string, image contents as a bytearray or a PIL Image instance

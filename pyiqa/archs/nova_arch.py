@@ -1,4 +1,4 @@
-r"""NOVA (Non-aligned View Assessment) metric introduced in
+r"""NOVA (Non-aligned View Assessment) metric introduced in Ghildyal et al. (2026).
 
 @inproceedings{ghildyal2026nova,
   title={Non-Aligned Reference Image Quality Assessment for Novel View Synthesis},
@@ -89,6 +89,15 @@ class NOVA(nn.Module):
         pretrained: bool = True,
         pretrained_model_path: str = None,
     ) -> None:
+        """Initialize the NOVA metric and load the backbone weights.
+
+        Args:
+            variant: Checkpoint to load, ``'nvs'`` or ``'baseline'``.
+            input_size: Square side length both images are resized to.
+            pretrained: Whether to load the NOVA checkpoint.
+            pretrained_model_path: Optional local path or URL overriding the
+                default checkpoint.
+        """
         super().__init__()
         if variant not in default_model_urls:
             raise ValueError(

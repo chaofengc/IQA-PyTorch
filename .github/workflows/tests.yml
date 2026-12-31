@@ -1,0 +1,73 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  schedule:
+    - cron: '27 3 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Additional suite to run after the offline checks
+        type: choice
+        options: [fast, integration, calibration]
+        default: fast
+
+permissions:
+  contents: read
+
+env:
+  OMP_NUM_THREADS: '2'
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - name: Install and check the default wheel before adding development tools
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install "$RUNNER_TEMP"/wheels/pyiqa-*.whl
+          python -m pip check
+          python -c "from transformers.utils import is_accelerate_available; assert is_accelerate_available()"
+          python -I scripts/check_wheel.py
+      - run: python -m pip install -e '.[dev]'
+      - run: make lint test_fast
+      - name: Pretrained inference and gradients
+        if: github.event_name == 'schedule' || inputs.suite == 'integration'
+        run: make test_integration
+      - name: Compare against official scores
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.suite == 'calibration'
+        run: make test_cal
+      - uses: actions/upload-artifact@v4
+        if: always() && (startsWith(github.ref, 'refs/tags/v') || inputs.suite == 'calibration')
+        with:
+          name: calibration-summary
+          path: ResultsCalibra/calibration_summary.csv
+
+  accelerator:
+    if: github.event_name == 'schedule' && vars.IQA_GPU_RUNNER != ''
+    runs-on: ${{ vars.IQA_GPU_RUNNER }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check accelerator and run integration tests
+        run: |
+          python -m venv --system-site-packages .venv
+          . .venv/bin/activate
+          python -m pip install -e '.[dev]'
+          python -c "from tests.device_utils import preferred_device; assert preferred_device().type != 'cpu'"
+          make test_integration

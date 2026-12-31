@@ -1,4 +1,4 @@
-r"""Paq2piq metric, proposed by
+r"""Paq2piq metric proposed by Ying et al. (2020).
 
 Ying, Zhenqiang, Haoran Niu, Praful Gupta, Dhruv Mahajan, Deepti Ghadiyaram, and Alan Bovik.
 "From patches to pictures (PaQ-2-PiQ): Mapping the perceptual space of picture quality."

@@ -11,6 +11,7 @@ from pyiqa.archs.liqe_arch import LIQE
 
 @pytest.mark.parametrize('cached', [False, True], ids=['constructor-prompts', 'cached'])
 def test_explicit_tokens_and_normalization(cached):
+    """Test that explicit tokens are encoded and normalized."""
     encoder = Mock()
     encoder.parameters.return_value = iter([torch.empty(0)])
     encoder.encode_text.return_value = torch.tensor([[3.0, 4.0], [0.0, 2.0]])
@@ -27,6 +28,7 @@ def test_explicit_tokens_and_normalization(cached):
 
 @pytest.mark.parametrize('source,target', [('cpu', 'cuda:0'), ('cuda:0', 'cpu')])
 def test_tokens_follow_encoder_device(source, target):
+    """Test that tokens are moved to the encoder device before encoding."""
     encoder = Mock()
     encoder.parameters.return_value = iter([SimpleNamespace(device=target)])
     encoder.encode_text.return_value = torch.ones(1, 2)

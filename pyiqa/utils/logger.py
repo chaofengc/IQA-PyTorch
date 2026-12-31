@@ -1,3 +1,5 @@
+"""Logging and timing utilities for training and evaluation."""
+
 import datetime
 import logging
 import time
@@ -8,7 +10,14 @@ initialized_logger = {}
 
 
 class AvgTimer:
+    """Timer recording elapsed times and maintaining a windowed average."""
+
     def __init__(self, window=200):
+        """Initialize the timer.
+
+        Args:
+            window (int): Number of records before the average is reset.
+        """
         self.window = window  # average window
         self.current_time = 0
         self.total_time = 0
@@ -17,9 +26,11 @@ class AvgTimer:
         self.start()
 
     def start(self):
+        """Start or restart the timer."""
         self.start_time = self.tic = time.time()
 
     def record(self):
+        """Record elapsed time since the last tick and update the average."""
         self.count += 1
         self.toc = time.time()
         self.current_time = self.toc - self.tic
@@ -35,9 +46,11 @@ class AvgTimer:
         self.tic = time.time()
 
     def get_current_time(self):
+        """Return the most recently recorded elapsed time in seconds."""
         return self.current_time
 
     def get_avg_time(self):
+        """Return the average elapsed time in seconds."""
         return self.avg_time
 
 
@@ -55,6 +68,14 @@ class MessageLogger:
     """
 
     def __init__(self, opt, start_iter=1, tb_logger=None):
+        """Initialize the message logger.
+
+        Args:
+            opt (dict): Config containing ``name``, ``logger``, and ``train``
+                entries.
+            start_iter (int): Starting iteration used to estimate progress.
+            tb_logger (SummaryWriter, optional): Tensorboard logger.
+        """
         self.exp_name = opt['name']
         self.interval = opt['logger']['print_freq']
         self.start_iter = start_iter
@@ -65,6 +86,7 @@ class MessageLogger:
         self.logger = get_root_logger()
 
     def reset_start_time(self):
+        """Reset the start time used to estimate remaining training time."""
         self.start_time = time.time()
 
     @master_only
@@ -118,6 +140,14 @@ class MessageLogger:
 
 @master_only
 def init_tb_logger(log_dir):
+    """Create a tensorboard summary writer on the rank-zero process.
+
+    Args:
+        log_dir (str): Directory for tensorboard logs.
+
+    Returns:
+        SummaryWriter: Tensorboard logger.
+    """
     from torch.utils.tensorboard import SummaryWriter
 
     tb_logger = SummaryWriter(log_dir=log_dir)

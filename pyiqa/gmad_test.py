@@ -11,6 +11,7 @@ import torch
 
 from pyiqa.api_helpers import create_metric
 from pyiqa.default_model_configs import DEFAULT_CONFIGS
+from pyiqa.metric_info import get_metric_info
 
 
 IMAGE_EXTENSIONS = {'.bmp', '.jpeg', '.jpg', '.png', '.tif', '.tiff', '.webp'}
@@ -34,12 +35,6 @@ def _collect_images(image_dir):
 
 def _score_images(metric_name, images, device):
     """Run one configured NR metric once per image and return scalar scores."""
-    metric_config = DEFAULT_CONFIGS.get(metric_name)
-    if metric_config is None:
-        raise ValueError(f'Unknown pyiqa metric: {metric_name}')
-    if metric_config.get('metric_mode') != 'NR':
-        raise ValueError(f'gMAD candidate-pool scoring requires an NR metric: {metric_name}')
-
     metric = create_metric(metric_name, device=device).eval()
     scores = []
     with torch.inference_mode():
@@ -248,6 +243,11 @@ def run_gmad(
             raise ValueError('Provide image_dir or scores_csv')
         if image_root:
             raise ValueError('image_root can only be used with scores_csv')
+        for name in (metric_a, metric_b):
+            if name not in DEFAULT_CONFIGS:
+                raise ValueError(f'Unknown pyiqa metric: {name}')
+            if get_metric_info(name)['input_type'] != 'image':
+                raise ValueError(f'gMAD requires a single-image NR metric: {name}')
         images = _collect_images(image_dir)
         model_a, scores_a = _score_images(metric_a, images, device)
         model_b, scores_b = _score_images(metric_b, images, device)
@@ -294,6 +294,7 @@ def run_gmad(
 
 
 def main():
+    """Parse command-line arguments and run the gMAD-style comparison."""
     parser = argparse.ArgumentParser(
         description=(
             'Find image pairs from a candidate directory where one NR-IQA metric '

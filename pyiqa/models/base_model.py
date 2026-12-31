@@ -1,3 +1,5 @@
+"""Base model class for training and inference workflows."""
+
 import os
 import time
 import torch
@@ -14,6 +16,11 @@ class BaseModel:
     """Base model."""
 
     def __init__(self, opt):
+        """Initialize the base model.
+
+        Args:
+            opt (dict): Model configuration options.
+        """
         self.opt = opt
         self.device = torch.device('cuda' if opt['num_gpu'] != 0 else 'cpu')
         self.is_train = opt['is_train']
@@ -21,12 +28,15 @@ class BaseModel:
         self.optimizers = []
 
     def feed_data(self, data):
+        """Load a batch of data; implemented by subclasses."""
         pass
 
     def optimize_parameters(self):
+        """Run one optimization step; implemented by subclasses."""
         pass
 
     def get_current_visuals(self):
+        """Return current visual outputs; implemented by subclasses."""
         pass
 
     def save(self, epoch, current_iter):
@@ -34,7 +44,7 @@ class BaseModel:
         pass
 
     def validation(self, dataloader, current_iter, tb_logger, save_img=False):
-        """Validation function.
+        """Validate the model using the provided dataloader.
 
         Args:
             dataloader (torch.utils.data.DataLoader): Validation dataloader.
@@ -87,6 +97,11 @@ class BaseModel:
                 return False
 
     def model_ema(self, decay=0.999):
+        """Update the exponential moving average network parameters.
+
+        Args:
+            decay (float): Exponential decay factor. Default: 0.999.
+        """
         net_g = self.get_bare_model(self.net_g)
 
         net_g_params = dict(net_g.named_parameters())
@@ -98,20 +113,30 @@ class BaseModel:
             )
 
     def copy_model(self, net_a, net_b):
-        """copy model from net_a to net_b"""
+        """Copy model parameters from ``net_a`` to ``net_b``.
+
+        Args:
+            net_a (nn.Module): Source network.
+            net_b (nn.Module): Destination network.
+        """
         tmp_net_a = self.get_bare_model(net_a)
         tmp_net_b = self.get_bare_model(net_b)
         tmp_net_b.load_state_dict(tmp_net_a.state_dict())
 
     def get_current_log(self):
+        """Return the current log dictionary."""
         return self.log_dict
 
     def model_to_device(self, net):
-        """Model to device. It also warps models with DistributedDataParallel
-        or DataParallel.
+        """Move a model to the configured device and wrap it for distributed use.
+
+        It also wraps models with DistributedDataParallel or DataParallel.
 
         Args:
-            net (nn.Module)
+            net (nn.Module): Network to move.
+
+        Returns:
+            nn.Module: Network on the configured device, possibly wrapped.
         """
         net = net.to(self.device)
         if self.opt['dist']:
@@ -126,6 +151,17 @@ class BaseModel:
         return net
 
     def get_optimizer(self, optim_type, params, lr, **kwargs):
+        """Create a PyTorch optimizer by name.
+
+        Args:
+            optim_type (str): Optimizer class name from ``torch.optim``.
+            params (iterable): Parameters to optimize.
+            lr (float): Learning rate.
+            **kwargs: Additional optimizer keyword arguments.
+
+        Returns:
+            torch.optim.Optimizer: Created optimizer.
+        """
         optim_class = getattr(torch.optim, optim_type)
         optimizer = optim_class(params, lr, **kwargs)
         return optimizer
@@ -156,8 +192,13 @@ class BaseModel:
                 )
 
     def get_bare_model(self, net):
-        """Get bare model, especially under wrapping with
-        DistributedDataParallel or DataParallel.
+        """Get the bare model, unwrapping DataParallel or DistributedDataParallel.
+
+        Args:
+            net (nn.Module): Network, possibly wrapped for parallel training.
+
+        Returns:
+            nn.Module: Unwrapped network.
         """
         if isinstance(net, (DataParallel, DistributedDataParallel)):
             net = net.module
@@ -165,10 +206,10 @@ class BaseModel:
 
     @master_only
     def print_network(self, net):
-        """Print the str and parameter number of a network.
+        """Print the string and parameter number of a network.
 
         Args:
-            net (nn.Module)
+            net (nn.Module): Network to summarize.
         """
         if isinstance(net, (DataParallel, DistributedDataParallel)):
             net_cls_str = f'{net.__class__.__name__} - {net.module.__class__.__name__}'
@@ -205,8 +246,8 @@ class BaseModel:
 
         Args:
             current_iter (int): Current iteration.
-            warmup_iter (int)： Warmup iter numbers. -1 for no warmup.
-                Default： -1.
+            warmup_iter (int): Warmup iteration count. -1 for no warmup.
+                Default: -1.
         """
         if current_iter > 1:
             for scheduler in self.schedulers:
@@ -224,6 +265,7 @@ class BaseModel:
             self._set_lr(warm_up_lr_l)
 
     def get_current_learning_rate(self):
+        """Return the current learning rates of the first optimizer."""
         return [param_group['lr'] for param_group in self.optimizers[0].param_groups]
 
     @master_only
@@ -351,8 +393,7 @@ class BaseModel:
 
     @master_only
     def save_training_state(self, epoch, current_iter):
-        """Save training states during training, which will be used for
-        resuming.
+        """Save training states used for resuming training.
 
         Args:
             epoch (int): Current epoch.
@@ -411,7 +452,7 @@ class BaseModel:
             self.schedulers[i].load_state_dict(s)
 
     def reduce_loss_dict(self, loss_dict):
-        """reduce loss dict.
+        """Reduce loss dict.
 
         In distributed training, it averages the losses among different GPUs .
 

@@ -1,4 +1,4 @@
-r"""DeepDC: Deep Distance Correlation as a Perceptual Image Quality Evaluator
+r"""DeepDC: Deep Distance Correlation as a Perceptual Image Quality Evaluator.
 
 Reference:
 @article{zhu2024adaptive,
@@ -70,6 +70,7 @@ class MultiVGGFeaturesExtractor(nn.Module):
         use_input_norm (bool): Whether to apply ImageNet normalization.
         requires_grad (bool): Whether backbone parameters require gradients.
     """
+
     def __init__(
         self,
         target_features=('conv1_2', 'conv2_2', 'conv3_4', 'conv4_4', 'conv5_4'),
@@ -159,6 +160,7 @@ class DeepDC(nn.Module):
         features_to_compute (tuple[str, ...]): VGG feature names used in the
             DeepDC aggregation.
     """
+
     def __init__(
         self,
         features_to_compute=('conv1_2', 'conv2_2', 'conv3_4', 'conv4_4', 'conv5_4'),

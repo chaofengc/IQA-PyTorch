@@ -81,7 +81,19 @@ def _contrast(a, b, win):
 
 @ARCH_REGISTRY.register()
 class DIIVINE(nn.Module):
+    """DIIVINE no-reference image quality metric.
+
+    Extracts natural scene statistics, orientation, and scale features and
+    regresses quality scores with LIVE-trained SVMs.
+    """
+
     def __init__(self, pretrained_model_path=None):
+        """Initialize the predictor and load the released SVM parameters.
+
+        Args:
+            pretrained_model_path (str, optional): Path to the released DIIVINE
+                archive. Downloaded automatically when omitted.
+        """
         super().__init__()
         m = load_mat_model(
             pretrained_model_path,
@@ -114,6 +126,14 @@ class DIIVINE(nn.Module):
         return ((ratio[..., None] - self.table).abs().argmin(-1) + 200) / 1000
 
     def features(self, x):
+        """Extract DIIVINE natural scene statistics features from images.
+
+        Args:
+            x (torch.Tensor): Input images with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: Extracted feature vectors for each image.
+        """
         if min(x.shape[-2:]) < 60:
             raise ValueError('DIIVINE requires at least 60 pixels along each axis.')
         gray = matlab_gray(x)
@@ -134,4 +154,12 @@ class DIIVINE(nn.Module):
         return torch.cat([variance, *shapes, high, spatial, cross], 1)
 
     def forward(self, x):
+        """Predict DIIVINE quality scores for a batch of images.
+
+        Args:
+            x (torch.Tensor): Input images with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: Predicted quality scores.
+        """
         return self.svm(self.features(x)[:, None] * self.a + self.b)

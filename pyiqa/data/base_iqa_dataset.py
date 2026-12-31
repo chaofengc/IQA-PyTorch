@@ -1,3 +1,5 @@
+"""Base class for IQA datasets."""
+
 import pandas as pd
 import pickle
 
@@ -17,6 +19,11 @@ class BaseIQADataset(data.Dataset):
     """
 
     def __init__(self, opt):
+        """Initialize the dataset with the given configuration.
+
+        Args:
+            opt (dict): Dataset configuration with the phase and data options.
+        """
         self.opt = opt
         self.logger = get_root_logger()
 
@@ -42,10 +49,20 @@ class BaseIQADataset(data.Dataset):
         self.get_transforms(opt)
 
     def init_path_mos(self, opt):
+        """Initialize paths and MOS values from the meta info file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         self.meta_info = pd.read_csv(opt['meta_info_file'])
         self.paths_mos = self.meta_info.values.tolist()
 
     def get_split_with_file(self, opt):
+        """Filter samples using a pickled split file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         # read train/val/test splits
         split_file_path = opt.get('split_file', None)
         if split_file_path:
@@ -56,7 +73,11 @@ class BaseIQADataset(data.Dataset):
             self.paths_mos = [self.paths_mos[i] for i in splits]
 
     def get_split(self, opt):
-        """Read train/val/test splits"""
+        """Read train/val/test splits from a split file or meta info column.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         # compatible with previous version using split file
         if opt.get('split_file', None) is not None:
             self.get_split_with_file(opt)
@@ -85,6 +106,11 @@ class BaseIQADataset(data.Dataset):
             self.paths_mos = split_paths_mos
 
     def mos_normalize(self, opt):
+        """Normalize MOS labels to [0, 1] with higher values better when enabled.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         mos_range = opt.get('mos_range', None)
         mos_lower_better = opt.get('lower_better', None)
         mos_normalize = opt.get('mos_normalize', False)
@@ -108,6 +134,11 @@ class BaseIQADataset(data.Dataset):
             )
 
     def get_transforms(self, opt):
+        """Build image transforms from the configuration.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         transform_list = []
         augment_dict = opt.get('augment', None)
         if augment_dict is not None:
@@ -121,7 +152,13 @@ class BaseIQADataset(data.Dataset):
         self.trans = tf.Compose(transform_list)
 
     def __getitem__(self, index):
+        """Return a sample by index; implemented by subclasses.
+
+        Args:
+            index (int): Sample index.
+        """
         pass
 
     def __len__(self):
+        """Return the number of samples in the dataset."""
         return len(self.paths_mos)

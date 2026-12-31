@@ -1,4 +1,4 @@
-r"""DISTS metric introduced in
+r"""DISTS structure and texture similarity metric.
 
 @article{ding2020iqa,
   title={Image Quality Assessment: Unifying Structure and Texture Similarity},
@@ -38,6 +38,7 @@ class L2pooling(nn.Module):
         pad_off (int): Accepted for compatibility; the implementation derives
             padding from ``filter_size`` and does not use this value.
     """
+
     def __init__(self, filter_size=5, stride=2, channels=None, pad_off=0):
         """Create and register the fixed per-channel pooling filter."""
         super(L2pooling, self).__init__()
@@ -75,13 +76,14 @@ class L2pooling(nn.Module):
 @ARCH_REGISTRY.register()
 class DISTS(torch.nn.Module):
     r"""DISTS model.
+
     Args:
         pretrained_model_path (String): Pretrained model path.
 
     """
 
     def __init__(self, pretrained=True, pretrained_model_path=None, **kwargs):
-        """Refer to official code https://github.com/dingkeyan93/DISTS"""
+        """Refer to official code https://github.com/dingkeyan93/DISTS."""
         super(DISTS, self).__init__()
         vgg_pretrained_features = models.vgg16(weights='IMAGENET1K_V1').features
         self.stage1 = torch.nn.Sequential()
@@ -156,8 +158,8 @@ class DISTS(torch.nn.Module):
         r"""Compute IQA using DISTS model.
 
         Args:
-            - x: An input tensor with (N, C, H, W) shape. RGB channel order for colour images.
-            - y: An reference tensor with (N, C, H, W) shape. RGB channel order for colour images.
+            x: An input tensor with (N, C, H, W) shape. RGB channel order for colour images.
+            y: A reference tensor with (N, C, H, W) shape. RGB channel order for colour images.
 
         Returns:
             Value of DISTS model.

@@ -1,4 +1,7 @@
-"""PSNR-HVS(-M). Tables and masking rule from https://www.ponomarenko.info/psnrhvsm.m"""
+"""PSNR-HVS and PSNR-HVS-M metrics.
+
+Tables and masking rule from https://www.ponomarenko.info/psnrhvsm.m.
+"""
 
 import torch
 from torch import nn
@@ -30,12 +33,29 @@ _MASK = [
 
 @ARCH_REGISTRY.register()
 class PSNR_HVS(nn.Module):
+    """Compute PSNR-HVS(-M) between distorted and reference image batches."""
+
     def __init__(self, masking=False, step=8):
+        """Initialize the PSNR-HVS metric.
+
+        Args:
+            masking (bool): Whether to apply contrast masking correction (PSNR-HVS-M).
+            step (int): Stride in pixels between adjacent 8x8 DCT blocks.
+        """
         super().__init__()
         self.masking = masking
         self.step = step
 
     def forward(self, x, y):
+        """Compute PSNR-HVS(-M) between distorted and reference images.
+
+        Args:
+            x (torch.Tensor): Distorted images of shape ``(N, C, H, W)`` in ``[0, 1]``.
+            y (torch.Tensor): Reference images with the same shape as ``x``.
+
+        Returns:
+            torch.Tensor: Per-image scores of shape ``(N,)``; higher is better.
+        """
         if min(x.shape[-2:]) < 8:
             raise ValueError('PSNR-HVS needs at least one 8x8 block.')
         images = matlab_gray(torch.cat([x, y]))

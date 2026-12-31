@@ -1,6 +1,6 @@
-"""TOP-IQ metric, proposed by
+"""TOP-IQ metric.
 
-TOPIQ: A Top-down Approach from Semantics to Distortions for Image Quality Assessment.
+Proposed by: TOPIQ: A Top-down Approach from Semantics to Distortions for Image Quality Assessment.
 Chaofeng Chen, Jiadi Mo, Jingwen Hou, Haoning Wu, Liang Liao, Wenxiu Sun, Qiong Yan, Weisi Lin.
 Transactions on Image Processing, 2024.
 
@@ -28,7 +28,7 @@ import copy
 from .clip_model import load
 from .topiq_swin import create_swin
 
-from facexlib.utils.face_restoration_helper import FaceRestoreHelper
+from .face_align import FaceAlignmentHelper
 import warnings
 from pyiqa.archs.arch_util import get_url_from_name
 
@@ -76,6 +76,7 @@ def _get_activation_fn(activation):
 
 class TransformerEncoderLayer(nn.Module):
     """Transformer encoder layer used in local self-attention blocks."""
+
     def __init__(
         self,
         d_model,
@@ -131,6 +132,7 @@ class TransformerEncoderLayer(nn.Module):
 
 class TransformerDecoderLayer(nn.Module):
     """Transformer decoder layer used for cross-scale attention."""
+
     def __init__(
         self,
         d_model,
@@ -192,6 +194,7 @@ class TransformerDecoderLayer(nn.Module):
 
 class TransformerEncoder(nn.Module):
     """Stacked wrapper for encoder layers."""
+
     def __init__(self, encoder_layer, num_layers):
         """Initialize the transformer encoder and configure its layers, parameters, and optional pretrained state.
 
@@ -222,6 +225,7 @@ class TransformerEncoder(nn.Module):
 
 class TransformerDecoder(nn.Module):
     """Stacked wrapper for decoder layers."""
+
     def __init__(self, decoder_layer, num_layers):
         """Initialize the transformer decoder and configure its layers, parameters, and optional pretrained state.
 
@@ -253,6 +257,7 @@ class TransformerDecoder(nn.Module):
 
 class GatedConv(nn.Module):
     """Gated local pooling module for no-reference feature aggregation."""
+
     def __init__(self, weightdim, ksz=3):
         """Initialize the gated conv and configure its layers, parameters, and optional pretrained state.
 
@@ -322,6 +327,7 @@ class CFANet(nn.Module):
         Set ``use_ref=True`` for full-reference mode and ``use_ref=False`` for
         no-reference mode.
     """
+
     def __init__(
         self,
         semantic_model_name='resnet50',
@@ -531,59 +537,22 @@ class CFANet(nn.Module):
         self.eps = 1e-8
         self.crops = num_crop
 
-        if 'gfiqa' in model_name:
-            # facexlib still initializes RetinaFace via deprecated torchvision
-            # arguments on some versions; suppress only those known warnings.
-            with warnings.catch_warnings():
-                warnings.filterwarnings(
-                    'ignore',
-                    message="The parameter 'pretrained' is deprecated since 0\\.13 and may be removed in the future, please use 'weights' instead\\.",
-                    category=UserWarning,
-                )
-                warnings.filterwarnings(
-                    'ignore',
-                    message="Arguments other than a weight enum or `None` for 'weights' are deprecated since 0\\.13 and may be removed in the future\\.",
-                    category=UserWarning,
-                )
-                self.face_helper = FaceRestoreHelper(
-                    1,
-                    face_size=512,
-                    crop_ratio=(1, 1),
-                    det_model='retinaface_resnet50',
-                    save_ext='png',
-                    use_parse=True,
-                    model_rootpath=DEFAULT_CACHE_DIR,
-                )
+        self.face_helper = None
 
     def _init_linear(self, m):
-        """Perform the internal init linear operation used by cfanet.
-
-        Args:
-            m: Module whose parameters or initialization are being handled.
-        """
+        """Apply Kaiming initialization and zero the biases of all linear layers."""
         for module in m.modules():
             if isinstance(module, nn.Linear):
                 nn.init.kaiming_normal_(module.weight.data)
                 nn.init.constant_(module.bias.data, 0)
 
     def preprocess(self, x):
-        """Perform the preprocess operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Normalize each RGB channel with the semantic backbone’s mean and standard deviation."""
         x = (x - self.default_mean.to(x)) / self.default_std.to(x)
         return x
 
     def fix_bn(self, model):
-        """Perform the fix bn operation for cfanet.
-
-        Args:
-            model: Model instance whose parameters or attributes are used by this helper.
-        """
+        """Freeze BatchNorm2d parameters and use the stored running statistics."""
         for m in model.modules():
             if isinstance(m, nn.BatchNorm2d):
                 for p in m.parameters():
@@ -591,15 +560,7 @@ class CFANet(nn.Module):
                 m.eval()
 
     def get_swin_feature(self, model, x):
-        """Return the swin feature value derived from the supplied configuration or input.
-
-        Args:
-            model: Model instance whose parameters or attributes are used by this helper.
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Reshape Swin stage tokens into a list of channel-first feature maps."""
         b, c, h, w = x.shape
         x = model.patch_embed(x)
         if model.absolute_pos_embed is not None:
@@ -619,28 +580,20 @@ class CFANet(nn.Module):
         return feat_list
 
     def dist_func(self, x, y, eps=1e-12):
-        """Perform the dist func operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-            y: Reference-image tensor or target quality value, depending on whether the metric is full-reference or regression-based.
-            eps: Small positive constant used to avoid division by zero.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Compute a smooth elementwise absolute difference between feature maps."""
         return torch.sqrt((x - y) ** 2 + eps)
 
     def forward_cross_attention(self, x, y=None):
         # resize image when testing
-        """Compute cross-attention between the distorted and reference feature sequences.
+        """Predict quality from coarse-to-fine semantic features.
 
         Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-            y: Reference-image tensor or target quality value, depending on whether the metric is full-reference or regression-based.
+            x: Target RGB batch with shape ``(N, 3, H, W)``.
+            y: Corresponding reference batch when ``use_ref`` is enabled.
 
         Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
+            Tensor of shape ``(N, num_class)`` containing a score or a rating
+            distribution for each image, before averaging across crops.
         """
         if not self.training:
             if 'swin' in self.semantic_model_name:
@@ -733,42 +686,29 @@ class CFANet(nn.Module):
         return out_score
 
     def preprocess_face(self, x):
-        """Perform the preprocess face operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Align a single RGB image using a detector cached on the input device."""
         warnings.warn(
-            'The faces will be aligned, cropped and resized to 512x512 with facexlib. Currently, this metric does not support batch size > 1 and gradient backpropagation.',
+            'The faces will be aligned, cropped and resized to 512x512 with built-in face alignment. Currently, this metric does not support batch size > 1 and gradient backpropagation.',
             UserWarning,
         )
-        # warning message
         device = x.device
         assert x.shape[0] == 1, f'Only support batch size 1, but got {x.shape[0]}'
-        self.face_helper.clean_all()
-        self.face_helper.input_img = x[0].permute(1, 2, 0).cpu().numpy() * 255
-        self.face_helper.input_img = self.face_helper.input_img[..., ::-1]
-        if (
-            self.face_helper.get_face_landmarks_5(
-                only_center_face=True, eye_dist_threshold=5
+        if self.face_helper is None or self.face_helper.device != device:
+            self.face_helper = FaceAlignmentHelper(
+                face_size=512, model_rootpath=DEFAULT_CACHE_DIR, device=device
             )
-            > 0
-        ):
-            self.face_helper.align_warp_face()
-            x = self.face_helper.cropped_faces[0]
-            x = (
-                torch.from_numpy(x[..., ::-1].copy())
-                .permute(2, 0, 1)
-                .unsqueeze(0)
-                .float()
-                / 255.0
-            )
-            return x.to(device)
-        else:
-            assert False, 'No face detected in the input image.'
+        input_img = x[0].permute(1, 2, 0).cpu().numpy() * 255
+        input_img = input_img[..., ::-1]
+        aligned_face = self.face_helper.align_center_face(input_img)
+        assert aligned_face is not None, 'No face detected in the input image.'
+        x = (
+            torch.from_numpy(aligned_face[..., ::-1].copy())
+            .permute(2, 0, 1)
+            .unsqueeze(0)
+            .float()
+            / 255.0
+        )
+        return x.to(device)
 
     def forward(self, x, y=None, return_mos=True, return_dist=False):
         """Compute quality prediction.

@@ -1,3 +1,5 @@
+"""Tests for NLPD channel handling and gradients."""
+
 import pytest
 import torch
 
@@ -6,6 +8,7 @@ from pyiqa.archs.nlpd_arch import NLPD
 
 @pytest.mark.parametrize('size', [(64, 64), (65, 90)])
 def test_color_pyramid_handles_channels_independently(size):
+    """Test that the color pyramid processes channels independently."""
     torch.manual_seed(0)
     x = torch.rand(2, 3, *size)
 
@@ -36,6 +39,7 @@ def test_color_score_of_gray_images():
 
 
 def test_quantized_grayscale_matches_rgb_and_preserves_gradients():
+    """Test that quantized grayscale matches RGB and keeps gradients."""
     torch.manual_seed(0)
     x = torch.rand(1, 1, 64, 64, requires_grad=True)
     y = torch.rand_like(x)

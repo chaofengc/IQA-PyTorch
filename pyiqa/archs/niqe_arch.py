@@ -1,13 +1,18 @@
-r"""NIQE and ILNIQE Metrics
+r"""NIQE and ILNIQE metrics.
+
 NIQE Metric
+
     Created by: https://github.com/xinntao/BasicSR/blob/5668ba75eb8a77e8d2dd46746a36fee0fbb0fdcd/basicsr/metrics/niqe.py
     Modified by: Jiadi Mo (https://github.com/JiadiMo)
     Reference:
+
         MATLAB codes: http://live.ece.utexas.edu/research/quality/niqe_release.zip
 
 ILNIQE Metric
+
     Created by: Chaofeng Chen (https://github.com/chaofengc)
     Reference:
+
         - Python codes: https://github.com/IceClear/IL-NIQE/blob/master/IL-NIQE.py
         - Matlab codes: https://www4.comp.polyu.edu.hk/~cslzhang/IQA/ILNIQE/Files/ILNIQE.zip
 """
@@ -92,6 +97,7 @@ def niqe(
     version: str = 'original',
 ) -> torch.Tensor:
     """Calculate NIQE (Natural Image Quality Evaluator) metric.
+
     Args:
         img (Tensor): Input image.
         mu_pris_param (Tensor): Mean of a pre-defined multivariate Gaussian
@@ -165,16 +171,23 @@ def calculate_niqe(
     **kwargs,
 ) -> torch.Tensor:
     """Calculate NIQE (Natural Image Quality Evaluator) metric.
+
     Args:
         img (Tensor): Input image whose quality needs to be computed.
         crop_border (int): Cropped pixels in each edge of an image. These
             pixels are not involved in the metric calculation.
         test_y_channel (Bool): Whether converted to 'y' (of MATLAB YCbCr) or 'gray'.
-        pretrained_model_path (str): The pretrained model path.
+        color_space (str): Color space used for luminance conversion when
+            ``test_y_channel`` is enabled.
+        mu_pris_param (Tensor): Mean of the pristine multivariate Gaussian model.
+        cov_pris_param (Tensor): Covariance of the pristine multivariate Gaussian model.
+        version (str): Selects bundled ``'original'`` or ``'matlab'`` natural-image
+            statistics passed to :func:`niqe`.
+        **kwargs: Reserved keyword arguments kept for API compatibility.
+
     Returns:
         Tensor: NIQE result, or NaN for images with no complete feature rows.
     """
-
     if color_space.lower() == 'yiq':
         img = matlab_gray(img)
     elif img.shape[1] == 3:
@@ -249,6 +262,7 @@ def ilniqe(
     block_size_w: int = 84,
 ) -> torch.Tensor:
     """Calculate IL-NIQE (Integrated Local Natural Image Quality Evaluator) metric.
+
     Args:
         img (Tensor): Input image.
         mu_pris_param (Tensor): Mean of a pre-defined multivariate Gaussian
@@ -445,15 +459,20 @@ def calculate_ilniqe(
     **kwargs,
 ) -> torch.Tensor:
     """Calculate IL-NIQE metric.
+
     Args:
         img (Tensor): Input image whose quality needs to be computed.
         crop_border (int): Cropped pixels in each edge of an image. These
             pixels are not involved in the metric calculation.
-        pretrained_model_path (str): The pretrained model path.
+        mu_pris_param (Tensor): Mean of the pristine multivariate Gaussian model.
+        cov_pris_param (Tensor): Covariance of the pristine multivariate Gaussian model.
+        principleVectors (Tensor): Principle-component features from the official model file.
+        meanOfSampleData (Tensor): Mean feature statistics from the official model file.
+        **kwargs: Reserved keyword arguments kept for API compatibility.
+
     Returns:
         Tensor: IL-NIQE result.
     """
-
     img = img * 255.0
     img = diff_round(img)
     # float64 precision is critical to be consistent with matlab codes
@@ -476,12 +495,15 @@ def calculate_ilniqe(
 
 @ARCH_REGISTRY.register()
 class NIQE(torch.nn.Module):
-    r"""Args:
+    r"""Compute the NIQE (Natural Image Quality Evaluator) metric.
+
+    Args:
         - channels (int): Number of processed channel.
         - test_y_channel (bool): whether to use y channel on ycbcr.
         - crop_border (int): Cropped pixels in each edge of an image. These
         pixels are not involved in the metric calculation.
         - pretrained_model_path (str): The pretrained model path.
+
     References:
         Mittal, Anish, Rajiv Soundararajan, and Alan C. Bovik.
         "Making a “completely blind” image quality analyzer."
@@ -533,11 +555,13 @@ class NIQE(torch.nn.Module):
         self.cov_pris_param = torch.from_numpy(cov_pris_param)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        r"""Computation of NIQE metric.
-        Input:
+        r"""Compute the NIQE metric for a batch of images.
+
+        Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
-        Output:
-            score (tensor): results of ilniqe metric, should be a positive real number. Shape :math:`(N, 1)`.
+
+        Returns:
+            Tensor of quality scores with shape ``(N, 1)``.
         """
         score = calculate_niqe(
             x,
@@ -553,12 +577,15 @@ class NIQE(torch.nn.Module):
 
 @ARCH_REGISTRY.register()
 class ILNIQE(torch.nn.Module):
-    r"""Args:
+    r"""Compute the IL-NIQE (Integrated Local NIQE) metric.
+
+    Args:
         - channels (int): Number of processed channel.
         - test_y_channel (bool): whether to use y channel on ycbcr.
         - crop_border (int): Cropped pixels in each edge of an image. These
         pixels are not involved in the metric calculation.
         - pretrained_model_path (str): The pretrained model path.
+
     References:
         Zhang, Lin, Lei Zhang, and Alan C. Bovik. "A feature-enriched
         completely blind image quality evaluator." IEEE Transactions
@@ -599,11 +626,13 @@ class ILNIQE(torch.nn.Module):
         self.principleVectors = torch.from_numpy(principleVectors)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        r"""Computation of NIQE metric.
-        Input:
+        r"""Compute the NIQE metric for a batch of images.
+
+        Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
-        Output:
-            score (tensor): results of ilniqe metric, should be a positive real number. Shape :math:`(N, 1)`.
+
+        Returns:
+            Tensor of quality scores with shape ``(N, 1)``.
         """
         assert x.shape[1] == 3, 'ILNIQE only support input image with 3 channels'
         score = calculate_ilniqe(

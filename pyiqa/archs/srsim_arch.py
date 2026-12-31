@@ -1,4 +1,7 @@
-"""SR-SIM. https://cslinzhang.github.io/home/SR-SIM/Files/SR_SIM.m"""
+"""SR-SIM metric.
+
+Reference: https://cslinzhang.github.io/home/SR-SIM/Files/SR_SIM.m
+"""
 
 import torch
 import torch.nn.functional as F
@@ -15,6 +18,14 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 
 def spectral_residual(x):
+    """Compute the spectral residual saliency map of a batch of images.
+
+    Args:
+        x: Input image batch shaped ``(N, C, H, W)``.
+
+    Returns:
+        Saliency map resized to the input spatial resolution.
+    """
     if min(x.shape[-2:]) < 16:
         raise ValueError('SR-SIM needs images at least 16 pixels on each side.')
     spectrum = torch.fft.fft2(imresize(x, scale=0.25))
@@ -30,7 +41,18 @@ def spectral_residual(x):
 
 @ARCH_REGISTRY.register()
 class SRSIM(nn.Module):
+    """SR-SIM style similarity metric for a pair of images."""
+
     def forward(self, x, y):
+        """Compute SR-SIM between a pair of image batches.
+
+        Args:
+            x (torch.Tensor): Distorted images shaped ``(N, C, H, W)``.
+            y (torch.Tensor): Reference images with the same shape.
+
+        Returns:
+            torch.Tensor: Per-image SR-SIM scores.
+        """
         images = torch.cat([x, y]) * 255
         if images.size(1) == 3:
             images = (

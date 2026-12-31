@@ -1,3 +1,5 @@
+"""Generate the official PieAPP metadata CSV and split pickle."""
+
 import os
 import pickle
 import csv
@@ -5,6 +7,7 @@ import pandas as pd
 
 
 def get_meta_info():
+    """Build the PieAPP pairwise metadata CSV from the official label files."""
     root_path = './datasets/PieAPP_dataset_CVPR_2018/'
     train_list_file = './datasets/PieAPP_dataset_CVPR_2018/train_reference_list.txt'
     val_list_file = './datasets/PieAPP_dataset_CVPR_2018/val_reference_list.txt'

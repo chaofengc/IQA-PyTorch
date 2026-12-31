@@ -1,3 +1,5 @@
+"""AVA aesthetic visual analysis dataset."""
+
 import numpy as np
 from PIL import Image
 import os
@@ -17,9 +19,9 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 @DATASET_REGISTRY.register()
 class AVADataset(BaseIQADataset):
-    """AVA dataset, proposed by
+    """The AVA dataset.
 
-    Murray, Naila, Luca Marchesotti, and Florent Perronnin.
+    Proposed by Murray, Naila, Luca Marchesotti, and Florent Perronnin.
     "AVA: A large-scale database for aesthetic visual analysis."
     In 2012 IEEE conference on computer vision and pattern recognition (CVPR), pp. 2408-2415. IEEE, 2012.
 
@@ -29,11 +31,21 @@ class AVADataset(BaseIQADataset):
     """
 
     def init_path_mos(self, opt):
+        """Initialize paths and MOS values from the meta info file.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         super().init_path_mos(opt)
         target_img_folder = opt['dataroot_target']
         self.dataroot = target_img_folder
 
     def get_split(self, opt):
+        """Split samples by phase using the configured split and validation size.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         split_index = opt.get('split_index', None)
 
         # compatible with previous version using split file
@@ -78,6 +90,15 @@ class AVADataset(BaseIQADataset):
         self.mean_mos = np.array([item[1] for item in self.paths_mos]).mean()
 
     def __getitem__(self, index):
+        """Return the image tensor, MOS label and distribution, and metadata.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with image tensor, MOS label, MOS distribution,
+            original size, image path, and mean MOS.
+        """
         img_path = os.path.join(self.dataroot, self.paths_mos[index][0])
         mos_label = self.paths_mos[index][1]
         mos_dist = self.paths_mos[index][2:12]

@@ -146,14 +146,15 @@ class ConvRelPosEnc(nn.Module):
     """Convolutional relative position encoding."""
 
     def __init__(self, Ch, h, window):
-        """
-        Initialization.
+        """Initialize the convolutional relative position encoding.
+
+        Args:
             Ch: Channels per head.
             h: Number of heads.
-            window: Window size(s) in convolutional relative positional encoding. It can have two forms:
-                    1. An integer of window size, which assigns all attention heads with the same window size in ConvRelPosEnc.
-                    2. A dict mapping window size to #attention head splits (e.g. {window size 1: #attention head split 1, window size 2: #attention head split 2})
-                       It will apply different window size to the attention head splits.
+            window: Window size(s) in convolutional relative positional
+                encoding. It can be an integer of window size, which assigns all
+                attention heads the same window size, or a dict mapping window
+                size to the number of attention head splits.
         """
         super().__init__()
 
@@ -308,8 +309,10 @@ class FactorAtt_ConvRelPosEnc(nn.Module):
 
 
 class ConvPosEnc(nn.Module):
-    """Convolutional Position Encoding.
-    Note: This module is similar to the conditional position encoding in CPVT.
+    """Convolutional position encoding.
+
+    Note:
+        This module is similar to the conditional position encoding in CPVT.
     """
 
     def __init__(self, dim, k=3):
@@ -355,7 +358,11 @@ class ConvPosEnc(nn.Module):
 
 class SerialBlock(nn.Module):
     """Serial block class.
-    Note: In this implementation, each serial block only contains a conv-attention and a FFN (MLP) module."""
+
+    Note:
+        In this implementation, each serial block only contains a conv-attention
+        and a FFN (MLP) module.
+    """
 
     def __init__(
         self,
@@ -646,7 +653,7 @@ class ParallelBlock(nn.Module):
 
 
 class PatchEmbed(nn.Module):
-    """Image to Patch Embedding"""
+    """Image to patch embedding."""
 
     def __init__(self, patch_size=16, in_chans=3, embed_dim=768):
         """Initialize the patch embed and configure its layers, parameters, and optional pretrained state.
@@ -685,9 +692,8 @@ class PatchEmbed(nn.Module):
 
 @ARCH_REGISTRY.register()
 class URanker(nn.Module):
-    """Uncertainty-aware ranking model for predicting relative image quality.
+    """Uncertainty-aware ranking model for predicting relative image quality."""
 
-    """
     def __init__(
         self,
         patch_size=4,

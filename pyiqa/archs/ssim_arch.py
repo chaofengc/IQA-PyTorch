@@ -1,4 +1,4 @@
-r"""SSIM, MS-SSIM, CW-SSIM Metric
+r"""SSIM, MS-SSIM, CW-SSIM Metric.
 
 Created by:
 - https://github.com/dingkeyan93/IQA-optimization/blob/master/IQA_pytorch/SSIM.py
@@ -7,13 +7,13 @@ Created by:
 
 Modified by: Jiadi Mo (https://github.com/JiadiMo)
 
-Refer to:
-    - Official SSIM matlab code from https://www.cns.nyu.edu/~lcv/ssim/;
-    - PIQ from https://github.com/photosynthesis-team/piq;
-    - BasicSR from https://github.com/xinntao/BasicSR/blob/master/basicsr/metrics/psnr_ssim.py;
-    - Official MS-SSIM matlab code from https://ece.uwaterloo.ca/~z70wang/research/iwssim/msssim.zip;
-    - Official CW-SSIM matlab code from
-    https://www.mathworks.com/matlabcentral/mlc-downloads/downloads/submissions/43017/versions/1/download/zip;
+References
+
+- Official SSIM MATLAB code from https://www.cns.nyu.edu/~lcv/ssim/
+- PIQ from https://github.com/photosynthesis-team/piq
+- BasicSR from https://github.com/xinntao/BasicSR/blob/master/basicsr/metrics/psnr_ssim.py
+- Official MS-SSIM MATLAB code from https://ece.uwaterloo.ca/~z70wang/research/iwssim/msssim.zip
+- Official CW-SSIM MATLAB code from https://www.mathworks.com/matlabcentral/mlc-downloads/downloads/submissions/43017/versions/1/download/zip
 
 """
 
@@ -120,10 +120,14 @@ def ssim(
 
 @ARCH_REGISTRY.register()
 class SSIM(torch.nn.Module):
-    r"""Args:
-    - channel: number of channel.
-    - downsample: boolean, whether to downsample same as official matlab code.
-    - test_y_channel: boolean, whether to use y channel on ycbcr same as official matlab code.
+    r"""Single-scale structural similarity (SSIM) metric.
+
+    Args:
+        - channels: number of channel.
+        - downsample: boolean, whether to downsample same as official matlab code.
+        - test_y_channel: boolean, whether to use y channel on ycbcr same as official matlab code.
+        - color_space: color space used for luminance conversion.
+        - crop_border: number of pixels cropped from each image edge.
     """
 
     def __init__(
@@ -192,13 +196,17 @@ def ms_ssim(
     color_space='yiq',
 ):
     r"""Compute Multiscale structural similarity for a batch of images.
+
     Args:
-        x: An input tensor. Shape :math:`(N, C, H, W)`.
-        y: A target tensor. Shape :math:`(N, C, H, W)`.
+        X: An input tensor. Shape :math:`(N, C, H, W)`.
+        Y: A target tensor. Shape :math:`(N, C, H, W)`.
         win: Window setting.
+        data_range: Maximum value range of the images.
         downsample: Boolean, whether to downsample which mimics official SSIM matlab code.
         test_y_channel: Boolean, whether to use y channel on ycbcr.
         is_prod: Boolean, calculate product or sum between mcs and weight.
+        color_space: Color space used for luminance conversion.
+
     Returns:
         Index of similarity between two images. Usually in [0, 1] interval.
     """
@@ -253,7 +261,7 @@ def ms_ssim(
 
 @ARCH_REGISTRY.register()
 class MS_SSIM(torch.nn.Module):
-    r"""Multiscale structure similarity
+    r"""Multiscale structural similarity (MS-SSIM) metric.
 
     References:
         Wang, Zhou, Eero P. Simoncelli, and Alan C. Bovik. "Multiscale structural similarity for image
@@ -292,10 +300,12 @@ class MS_SSIM(torch.nn.Module):
         self.data_range = 255
 
     def forward(self, X, Y):
-        """Computation of MS-SSIM metric.
+        """Compute MS-SSIM for a pair of image batches.
+
         Args:
-            x: An input tensor. Shape :math:`(N, C, H, W)`.
-            y: A target tensor. Shape :math:`(N, C, H, W)`.
+            X: An input tensor. Shape :math:`(N, C, H, W)`.
+            Y: A target tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Value of MS-SSIM metric in [0, 1] range.
         """
@@ -407,10 +417,12 @@ class CW_SSIM(torch.nn.Module):
 
     def cw_ssim(self, x, y, test_y_channel):
         r"""Compute CW-SSIM for a batch of images.
+
         Args:
             x: An input tensor. Shape :math:`(N, C, H, W)`.
             y: A target tensor. Shape :math:`(N, C, H, W)`.
             test_y_channel: Boolean, whether to use y channel on ycbcr.
+
         Returns:
             Index of similarity between two images. Usually in [0, 1] interval.
         """
@@ -457,10 +469,12 @@ class CW_SSIM(torch.nn.Module):
         return torch.stack(band_cssim, dim=1).mean(1)
 
     def forward(self, X, Y):
-        r"""Computation of CW-SSIM metric.
+        r"""Compute CW-SSIM for a pair of image batches.
+
         Args:
             X: An input tensor. Shape :math:`(N, C, H, W)`.
             Y: A target tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
             Value of CW-SSIM metric in [0, 1] range.
         """

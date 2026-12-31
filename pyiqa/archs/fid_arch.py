@@ -42,59 +42,32 @@ default_model_urls = {
 
 
 class ResizeDataset(torch.utils.data.Dataset):
-    """
-    A placeholder Dataset that enables parallelizing the resize operation
-    using multiple CPU cores
-    files: list of all files in the folder
-    mode:
-        - clean: use PIL resize before calculate features
-        - legacy_pytorch: do not resize here, but before pytorch model
+    """Load RGB images for batched feature extraction.
+
+    The ``clean`` mode resizes each channel with Pillow bicubic interpolation.
+    The ``legacy_tensorflow`` and ``legacy_pytorch`` modes use their respective
+    bilinear interpolation conventions.
     """
 
     def __init__(self, files, mode, size=(299, 299)):
-        """Initialize the resize dataset and configure its layers, parameters, and optional pretrained state.
-
-        Args:
-            files: Sequence of image file paths or dataset entries.
-            mode: Image loading or resizing mode.
-            size: Target spatial size.
-        """
+        """Store image paths, resize mode and output dimensions for worker processes."""
         self.files = files
         self.size = size
         self.mode = mode
 
     def __len__(self):
-        """Return the number of items in the dataset.
-
-        Returns:
-            Number of stored dataset items.
-        """
+        """Return the number of image paths."""
         return len(self.files)
 
     def __getitem__(self, i):
-        """Load and resize the indexed image for FID feature extraction.
-
-        Args:
-            i: Dataset index.
-
-
-        Returns:
-            Resized image sample and any dataset metadata returned by the wrapper.
-        """
+        """Return a resized float32 RGB tensor in ``[0, 255]`` with channels first."""
         path = str(self.files[i])
         img_pil = Image.open(path).convert('RGB')
 
         if self.mode == 'clean':
 
             def resize_single_channel(x_np):
-                """Resize the supplied image or feature tensor to the requested spatial dimensions.
-
-                Args:
-                    x_np: Input image or feature array represented as a NumPy array.
-
-                Returns:
-                    Computed result; type and shape follow the supplied inputs and model configuration.
-                """
+                """Bicubically resize one channel in floating point and clip overshoot."""
                 img = Image.fromarray(x_np.astype(np.float32), mode='F')
                 img = img.resize(self.size, resample=Image.BICUBIC)
                 return np.asarray(img).clip(0, 255).reshape(*self.size, 1)
@@ -122,9 +95,7 @@ class ResizeDataset(torch.utils.data.Dataset):
 
 
 def get_reference_statistics(name, res, mode='clean', split='test', metric='FID'):
-    r"""
-    Load precomputed reference statistics for commonly used datasets
-    """
+    r"""Load precomputed reference statistics for commonly used datasets."""
     base_url = 'https://www.cs.cmu.edu/~clean-fid/stats'
     if split == 'custom':
         res = 'na'
@@ -154,21 +125,19 @@ def get_reference_statistics(name, res, mode='clean', split='test', metric='FID'
 
 
 def frechet_distance(mu1, sigma1, mu2, sigma2, eps=1e-6):
-    """
-    Numpy implementation of the Frechet Distance.
-    The Frechet distance between two multivariate Gaussians X_1 ~ N(mu_1, C_1)
-    and X_2 ~ N(mu_2, C_2) is
-            d^2 = ||mu_1 - mu_2||^2 + Tr(C_1 + C_2 - 2*sqrt(C_1*C_2)).
-    Stable version by Danica J. Sutherland.
-    Params:
-        mu1   : Numpy array containing the activations of a layer of the
-                inception net (like returned by the function 'get_predictions')
-                for generated samples.
-        mu2   : The sample mean over activations, precalculated on an
-                representative data set.
-        sigma1: The covariance matrix over activations for generated samples.
-        sigma2: The covariance matrix over activations, precalculated on an
-                representative data set.
+    """Compute the Fréchet distance between two multivariate Gaussians.
+
+    This NumPy implementation uses the stable formulation by Danica J. Sutherland.
+
+    Args:
+        mu1: Mean feature vector for the first image set.
+        sigma1: Feature covariance matrix for the first image set.
+        mu2: Mean feature vector for the second image set.
+        sigma2: Feature covariance matrix for the second image set.
+        eps: Diagonal regularization for singular covariance products.
+
+    Returns:
+        Fréchet distance between the fitted distributions.
     """
     mu1 = np.atleast_1d(mu1)
     mu2 = np.atleast_1d(mu2)
@@ -233,9 +202,7 @@ def maximum_mean_discrepancy(
 
 
 def mmd_polynomial_kernel(feats1, feats2, num_subsets=100, max_subset_size=1000):
-    r"""
-    Compute the KID score given the sets of features
-    """
+    r"""Compute the KID score given the sets of features."""
     n = feats1.shape[1]
     m = min(min(feats1.shape[0], feats2.shape[0]), max_subset_size)
     t = 0
@@ -250,8 +217,9 @@ def mmd_polynomial_kernel(feats1, feats2, num_subsets=100, max_subset_size=1000)
 
 
 def mmd_rbf_kernel(x, y, sigma: float = 10.0, scale: int = 1000):
-    r"""
-    Compute MMD with RBF kernel, ref to https://github.com/google-research/google-research/blob/master/cmmd/distance.py
+    r"""Compute MMD with an RBF kernel.
+
+    Reference: https://github.com/google-research/google-research/blob/master/cmmd/distance.py
     """
     x = torch.tensor(x)
     y = torch.tensor(y)
@@ -305,9 +273,7 @@ def get_folder_features(
     description='',
     verbose=True,
 ):
-    r"""
-    Compute the inception features for a folder of image files
-    """
+    r"""Compute the inception features for a folder of image files."""
     files = scandir_images(fdir)
 
     if verbose:
@@ -462,6 +428,7 @@ class FID(nn.Module):
             batch_size (int, optional): Batch size for processing. Defaults to 8.
             device (torch.device, optional): Computation device. Defaults to cuda.
             verbose (bool, optional): Print progress messages. Defaults to True.
+            **kwargs: Additional backend-specific keyword arguments.
 
         Returns:
             float: FID or distance score between image sets.

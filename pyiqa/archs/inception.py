@@ -1,6 +1,4 @@
-"""
-File from: https://github.com/mseitzer/pytorch-fid
-"""
+"""InceptionV3 network adapted from https://github.com/mseitzer/pytorch-fid."""
 
 import torch
 import torch.nn as nn
@@ -14,7 +12,7 @@ FID_WEIGHTS_URL = get_url_from_name('pt_inception-2015-12-05-6726825d.pth')
 
 
 class InceptionV3(nn.Module):
-    """Pretrained InceptionV3 network returning feature maps"""
+    """Pretrained InceptionV3 network returning feature maps."""
 
     # Index of default block of inception to return,
     # corresponds to output of final average pooling
@@ -36,34 +34,30 @@ class InceptionV3(nn.Module):
         requires_grad=False,
         use_fid_inception=True,
     ):
-        """Build pretrained InceptionV3
-        Parameters
-        ----------
-        - output_blocks : list of int
-            Indices of blocks to return features of. Possible values are:
-                - 0: corresponds to output of first max pooling
-                - 1: corresponds to output of second max pooling
-                - 2: corresponds to output which is fed to aux classifier
-                - 3: corresponds to output of final average pooling
-        - resize_input : bool
-            If true, bilinearly resizes input to width and height 299 before
-            feeding input to model. As the network without fully connected
-            layers is fully convolutional, it should be able to handle inputs
-            of arbitrary size, so resizing might not be strictly needed
-        - normalize_input : bool
-            If true, scales the input from range (0, 1) to the range the
-            pretrained Inception network expects, namely (-1, 1)
-        - requires_grad : bool
-            If true, parameters of the model require gradients. Possibly useful
-            for finetuning the network
-        - use_fid_inception : bool
-            If true, uses the pretrained Inception model used in Tensorflow's
-            FID implementation. If false, uses the pretrained Inception model
-            available in torchvision. The FID Inception model has different
-            weights and a slightly different structure from torchvision's
-            Inception model. If you want to compute FID scores, you are
-            strongly advised to set this parameter to true to get comparable
-            results.
+        """Build a pretrained InceptionV3 feature extractor.
+
+        Args:
+            output_blocks (tuple[int] or str): Indices of blocks to return features of.
+                Possible values are:
+                0: corresponds to output of first max pooling,
+                1: corresponds to output of second max pooling,
+                2: corresponds to output which is fed to aux classifier,
+                3: corresponds to output of final average pooling.
+                A string selects ``'mixed_6a'``, ``'logits'`` or ``'logits_unbiased'``.
+            resize_input (bool): If true, bilinearly resizes input to width and height 299
+                before feeding input to model. As the network without fully connected
+                layers is fully convolutional, it should be able to handle inputs of
+                arbitrary size, so resizing might not be strictly needed.
+            normalize_input (bool): If true, scales the input from range (0, 1) to the
+                range the pretrained Inception network expects, namely (-1, 1).
+            requires_grad (bool): If true, parameters of the model require gradients.
+                Possibly useful for finetuning the network.
+            use_fid_inception (bool): If true, uses the pretrained Inception model used
+                in Tensorflow's FID implementation. If false, uses the pretrained
+                Inception model available in torchvision. The FID Inception model has
+                different weights and a slightly different structure from torchvision's
+                Inception model. If you want to compute FID scores, you are strongly
+                advised to set this parameter to true to get comparable results.
         """
         super(InceptionV3, self).__init__()
 
@@ -146,16 +140,15 @@ class InceptionV3(nn.Module):
             param.requires_grad = requires_grad
 
     def forward(self, inp, resize_input=False, normalize_input=False):
-        """Get Inception feature maps
-        Parameters
-        ----------
-        inp : torch.autograd.Variable
-            Input tensor of shape Bx3xHxW. Values are expected to be in
-            range (0, 1)
-        Returns
-        -------
-        List of torch.autograd.Variable, corresponding to the selected output
-        block, sorted ascending by index
+        """Extract feature maps from the selected Inception blocks.
+
+        Args:
+            inp: RGB tensor of shape ``(B, 3, H, W)`` with values in [0, 1].
+            resize_input: Resize each image to the Inception input resolution.
+            normalize_input: Rescale the input to the range [-1, 1].
+
+        Returns:
+            List of feature tensors in ascending block order.
         """
         outp = []
         x = inp
@@ -188,9 +181,17 @@ class InceptionV3(nn.Module):
 
 
 def _inception_v3(*args, **kwargs):
-    """Wraps `torchvision.models.inception_v3`
+    """Wrap ``torchvision.models.inception_v3``.
+
     Skips default weight initialization if supported by torchvision version.
     See https://github.com/mseitzer/pytorch-fid/issues/28.
+
+    Args:
+        *args: Positional arguments forwarded to the torchvision constructor.
+        **kwargs: Keyword arguments forwarded to the torchvision constructor.
+
+    Returns:
+        torchvision.models.inception.Inception3: Constructed InceptionV3 model.
     """
     try:
         version = tuple(map(int, torchvision.__version__.split('.')[:2]))
@@ -205,11 +206,15 @@ def _inception_v3(*args, **kwargs):
 
 
 def fid_inception_v3():
-    """Build pretrained Inception model for FID computation
+    """Build a pretrained Inception model for FID computation.
+
     The Inception model for FID computation uses a different set of weights
     and has a slightly different structure than torchvision's Inception.
     This method first constructs torchvision's Inception and then patches the
     necessary parts that are different in the FID Inception model.
+
+    Returns:
+        torchvision.models.inception.Inception3: Patched FID Inception model.
     """
     inception = _inception_v3(num_classes=1008, aux_logits=False, pretrained=False)
     inception.Mixed_5b = FIDInceptionA(192, pool_features=32)
@@ -227,7 +232,7 @@ def fid_inception_v3():
 
 
 class FIDInceptionA(torchvision.models.inception.InceptionA):
-    """InceptionA block patched for FID computation"""
+    """InceptionA block patched for FID computation."""
 
     def __init__(self, in_channels, pool_features):
         """Initialize the patched block with torchvision's branch widths.
@@ -269,7 +274,7 @@ class FIDInceptionA(torchvision.models.inception.InceptionA):
 
 
 class FIDInceptionC(torchvision.models.inception.InceptionC):
-    """InceptionC block patched for FID computation"""
+    """InceptionC block patched for FID computation."""
 
     def __init__(self, in_channels, channels_7x7):
         """Initialize an Inception-C block with its 7x7 branch width.
@@ -313,7 +318,7 @@ class FIDInceptionC(torchvision.models.inception.InceptionC):
 
 
 class FIDInceptionE_1(torchvision.models.inception.InceptionE):
-    """First InceptionE block patched for FID computation"""
+    """First InceptionE block patched for FID computation."""
 
     def __init__(self, in_channels):
         """Initialize the first patched Inception-E block.
@@ -361,7 +366,7 @@ class FIDInceptionE_1(torchvision.models.inception.InceptionE):
 
 
 class FIDInceptionE_2(torchvision.models.inception.InceptionE):
-    """Second InceptionE block patched for FID computation"""
+    """Second InceptionE block patched for FID computation."""
 
     def __init__(self, in_channels):
         """Initialize the second patched Inception-E block.

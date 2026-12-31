@@ -45,7 +45,6 @@ def scale_finalscore(score, yita1 = 100, yita2 = 0, yita3 = -1.9710, yita4 = -2.
     Returns:
         torch.Tensor: Scaled score tensor.
     """
-
     exp_pow = -1 * (score - yita3) / (math.fabs(yita4) + 1e-10)
     if exp_pow >=10:
         scale_score = (yita1 - yita2) * torch.exp(-1 * exp_pow) / (1 + torch.exp(-1 * exp_pow)) + yita2
@@ -71,6 +70,7 @@ class AFINEQhead(nn.Module):
         mean (tuple[float, float, float]): RGB normalization mean.
         std (tuple[float, float, float]): RGB normalization standard deviation.
     """
+
     def __init__(self, chns = (3, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768), feature_out_channel = 1,
                        input_dim = 768, hidden_dim = 128,
                        mean = (0.48145466, 0.4578275, 0.40821073), std = (0.26862954, 0.26130258, 0.27577711)):
@@ -155,6 +155,7 @@ class AFINEDhead(nn.Module):
         mean (tuple[float, float, float]): RGB normalization mean.
         std (tuple[float, float, float]): RGB normalization standard deviation.
     """
+
     def __init__(self, chns = (3, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768, 768),
                  mean = (0.48145466, 0.4578275, 0.40821073), std = (0.26862954, 0.26130258, 0.27577711)):
         """Initialize the afinedhead and configure its layers, parameters, and optional pretrained state.
@@ -245,6 +246,7 @@ class AFINEDhead(nn.Module):
 ### Non-linear mapping to generalize NR and FR scores to a fixed limitation
 class AFINENLM_NR_Fit(nn.Module):
     """Nonlinear calibration layer for the naturalness branch."""
+
     def __init__(self, yita1 = 2, yita2 = -2, yita3 = 3.7833, yita4 = 7.5676):
         """Initialize the afinenlm nr fit and configure its layers, parameters, and optional pretrained state.
 
@@ -263,7 +265,6 @@ class AFINENLM_NR_Fit(nn.Module):
     def forward(self, x):
         # print(f"For NR, self.yita3 is {self.yita3}, self.yita4 is {self.yita4}")
         # d_hat = (self.yita1 - self.yita2) / (1 + torch.exp(-1 * (x - self.yita3) / (torch.abs(self.yita4) + 1e-10))) + self.yita2
-
         """Compute the AFINE prediction for the supplied image or image pair.
 
         Args:
@@ -285,6 +286,7 @@ class AFINENLM_NR_Fit(nn.Module):
 ### Non-linear mapping to generalize NR and FR scores to a fixed limitation
 class AFINENLM_FR_Fit_with_limit(nn.Module):
     """Bounded nonlinear calibration layer for the fidelity branch."""
+
     def __init__(self, yita1 = 2, yita2 = -2, yita3 = -24.1335, yita4 = 8.1093, yita3_upper = -21, yita3_lower = -27, yita4_upper = 9, yita4_lower = 7):
         """Initialize the afinenlm fr fit with limit and configure its layers, parameters, and optional pretrained state.
 
@@ -335,6 +337,7 @@ class AFINENLM_FR_Fit_with_limit(nn.Module):
 ### adapter
 class AFINELearnLambda(nn.Module):
     """Adaptive fusion layer for naturalness and fidelity terms."""
+
     def __init__(self, k = 5):
         """Initialize the afinelearn lambda and configure its layers, parameters, and optional pretrained state.
 
@@ -386,6 +389,7 @@ class AFINE(nn.Module):
         >>> ref = torch.rand(1, 3, 224, 224)
         >>> score = metric(dis, ref)
     """
+
     def __init__(
         self,
         model_type='afine_all_scale',

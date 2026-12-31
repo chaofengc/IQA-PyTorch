@@ -1,3 +1,5 @@
+"""Tests for download hash-prefix parsing and cache validation."""
+
 import hashlib
 import os
 
@@ -17,6 +19,7 @@ from pyiqa.utils.download_util import _hash_prefix_from_name, load_file_from_url
     ],
 )
 def test_hash_prefix_from_name(name, expected):
+    """Test that the hash prefix is extracted from weight file names."""
     assert _hash_prefix_from_name(name) == expected
 
 
@@ -29,6 +32,7 @@ def _serve(tmp_path, payload, prefix):
 
 
 def test_download_with_matching_hash_is_cached(tmp_path):
+    """Test that a download with a matching hash is cached and reusable."""
     payload = b'pyiqa weights'
     url = _serve(tmp_path, payload, hashlib.sha256(payload).hexdigest()[:8])
     cache = tmp_path / 'cache'
@@ -40,6 +44,7 @@ def test_download_with_matching_hash_is_cached(tmp_path):
 
 
 def test_download_with_wrong_hash_raises_and_is_not_cached(tmp_path):
+    """Test that a wrong-hash download raises and leaves no cache file."""
     # Simulates a truncated or tampered download: the bytes do not match the
     # hash in the file name.
     url = _serve(tmp_path, b'truncated', 'deadbeef')

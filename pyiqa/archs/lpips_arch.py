@@ -76,6 +76,7 @@ def normalize_tensor(in_feat, eps=1e-10):
 @ARCH_REGISTRY.register()
 class LPIPS(nn.Module):
     """LPIPS model.
+
     Args:
         lpips (Boolean) : Whether to use linear layers on top of base/trunk network.
         pretrained (Boolean): Whether means linear layers are calibrated with human
@@ -175,7 +176,8 @@ class LPIPS(nn.Module):
             self.eval()
 
     def forward(self, in1, in0, retPerLayer=False, normalize=True):
-        r"""Computation IQA using LPIPS.
+        r"""Compute the LPIPS perceptual distance between two images.
+
         Args:
             in1: An input tensor. Shape :math:`(N, C, H, W)`.
             in0: A reference tensor. Shape :math:`(N, C, H, W)`.
@@ -186,7 +188,6 @@ class LPIPS(nn.Module):
 
         Returns:
             Quality score.
-
         """
         if (
             normalize
@@ -259,13 +260,10 @@ class LPIPS(nn.Module):
 
 
 class ScalingLayer(nn.Module):
-    """Fixed channel-wise input scaling transform used before LPIPS feature extraction.
+    """Fixed channel-wise input scaling used before LPIPS features."""
 
-    """
     def __init__(self):
-        """Initialize the scaling layer and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize the fixed shift and scale buffers."""
         super(ScalingLayer, self).__init__()
         self.register_buffer(
             'shift', torch.Tensor([-0.030, -0.088, -0.188])[None, :, None, None]
@@ -288,7 +286,7 @@ class ScalingLayer(nn.Module):
 
 
 class NetLinLayer(nn.Module):
-    """A single linear layer which does a 1x1 conv"""
+    """Implement a single linear layer as a 1x1 convolution."""
 
     def __init__(self, chn_in, chn_out=1, use_dropout=False):
         """Initialize the net lin layer and configure its layers, parameters, and optional pretrained state.
@@ -326,9 +324,8 @@ class NetLinLayer(nn.Module):
 
 
 class squeezenet(torch.nn.Module):
-    """SqueezeNet feature extractor that exposes intermediate activations for LPIPS.
+    """SqueezeNet feature extractor that exposes intermediate activations for LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, pretrained=True):
         """Initialize the squeezenet and configure its layers, parameters, and optional pretrained state.
 
@@ -397,9 +394,8 @@ class squeezenet(torch.nn.Module):
 
 
 class alexnet(torch.nn.Module):
-    """AlexNet feature extractor that exposes intermediate activations for LPIPS.
+    """AlexNet feature extractor that exposes intermediate activations for LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, pretrained=True):
         """Initialize the alexnet and configure its layers, parameters, and optional pretrained state.
 
@@ -457,9 +453,8 @@ class alexnet(torch.nn.Module):
 
 
 class vgg16(torch.nn.Module):
-    """VGG16 feature extractor that exposes intermediate activations for LPIPS.
+    """VGG16 feature extractor that exposes intermediate activations for LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, pretrained=True):
         """Initialize the vgg16 and configure its layers, parameters, and optional pretrained state.
 
@@ -517,9 +512,8 @@ class vgg16(torch.nn.Module):
 
 
 class resnet(torch.nn.Module):
-    """ResNet feature extractor that exposes intermediate activations for LPIPS.
+    """ResNet feature extractor that exposes intermediate activations for LPIPS."""
 
-    """
     def __init__(self, requires_grad=False, pretrained=True, num=18):
         """Initialize the resnet and configure its layers, parameters, and optional pretrained state.
 

@@ -1,45 +1,60 @@
-.. pyiqa documentation master file, created by
-   sphinx-quickstart on Sun Oct  1 15:56:36 2023.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+PyIQA documentation
+===================
 
-Welcome to pyiqa's documentation!
-=================================
+Measure image quality with PyTorch. Start with :doc:`installation`, then
+:doc:`compute a score on CPU <examples>` or :doc:`score a folder <cli>`.
 
-``pyiqa`` is an image quality assessment toolbox built with Python and PyTorch.
-It provides full-reference (FR), no-reference (NR), and task-specific metrics.
-Implementations are calibrated against official MATLAB or Python references
-where available.
-
-Basic Information 
--------------------------
+* **Have a reference image?** Use a full-reference metric such as PSNR
+  or SSIM. Check :doc:`ssim_protocol` before comparing published results.
+* **Only have the target?** Choose a no-reference model such as MUSIQ.
+  The :doc:`metric_reference` lists inputs and score direction.
+* **Comparing generators?** Use a collection metric such as FID with
+  consistent preprocessing and reference statistics.
 
 .. toctree::
+   :caption: Getting started
    :maxdepth: 1
 
-   installation 
+   installation
    examples
-   gmad
-   ModelCard
-   ssim_protocol
-   benchmark
-
-API Tools and References
--------------------------
+   cli
 
 .. toctree::
-   :maxdepth: 2
+   :caption: Choosing a metric
+   :maxdepth: 1
+
+   metric_reference
+   ModelCard
+   ssim_protocol
+   gmad
+
+.. toctree::
+   :caption: Datasets and evaluation
+   :maxdepth: 1
+
+   Dataset_Preparation
+   benchmark
+   training_tools
+
+.. toctree::
+   :caption: API and development
+   :maxdepth: 1
 
    api_entries
    metrics_implement
-   training_tools
-   Dataset_Preparation
+   Instruction
+   history_changelog
 
+.. toctree::
+   :hidden:
+
+   autoapi/pyiqa/index
 
 Citation
-==================================
+--------
 
-If you find our codes helpful to your research, please consider to use the following citation:
+If you use PyIQA in your research, please cite the toolbox.
+
 ::
 
    @misc{pyiqa,
@@ -50,7 +65,7 @@ If you find our codes helpful to your research, please consider to use the follo
    }
 
 
-Please also consider to cite our new work **TOPIQ** if it is useful to you:
+If you use **TOPIQ**, please also cite the paper.
 ::
 
    @misc{chen2023topiq,

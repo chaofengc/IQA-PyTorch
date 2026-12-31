@@ -1,4 +1,4 @@
-r"""PieAPP metric, proposed by
+r"""PieAPP metric proposed by Prashnani et al. (2018).
 
 Prashnani, Ekta, Hong Cai, Yasamin Mostofi, and Pradeep Sen.
 "Pieapp: Perceptual image-error assessment through pairwise preference."
@@ -25,13 +25,10 @@ default_model_urls = {'url': get_url_from_name('PieAPPv0.1-0937b014.pth')}
 
 
 class CompactLinear(nn.Module):
-    """Compact learned linear regressor used to predict the PieAPP quality score.
+    """Compact learned linear regressor used to predict the PieAPP quality score."""
 
-    """
     def __init__(self):
-        """Initialize the compact linear and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize the learnable scale and bias parameters."""
         super().__init__()
         self.weight = nn.parameter.Parameter(torch.randn(1))
         self.bias = nn.parameter.Parameter(torch.randn(1))
@@ -50,8 +47,7 @@ class CompactLinear(nn.Module):
 
 @ARCH_REGISTRY.register()
 class PieAPP(nn.Module):
-    r"""
-    PieAPP model implementation.
+    r"""PieAPP model implementation.
 
     Args:
         - patch_size (int): Size of the patches to extract from the images.
@@ -177,7 +173,7 @@ class PieAPP(nn.Module):
         return feature_ms, x11
 
     def preprocess(self, x):
-        """Default BGR in [0, 255] in original codes"""
+        """Convert RGB ``[0, 1]`` input to BGR ``[0, 255]``."""
         x = x[:, [2, 1, 0]] * 255.0
         return x
 

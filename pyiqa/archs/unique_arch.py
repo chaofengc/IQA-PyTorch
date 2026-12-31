@@ -1,4 +1,4 @@
-"""LIQE Model
+"""UNIQUE Model.
 
 github repo link: https://github.com/zwx8981/UNIQUE
 
@@ -141,9 +141,7 @@ class UNIQUE(nn.Module):
     """
 
     def __init__(self):
-        """Initialize the unique and configure its layers, parameters, and optional pretrained state.
-
-        """
+        """Initialize the UNIQUE backbone, BCNN head, and pretrained weights."""
         super(UNIQUE, self).__init__()
 
         if ResNet34_Weights is not None:

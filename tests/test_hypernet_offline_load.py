@@ -1,3 +1,5 @@
+"""Tests for offline HyperNet checkpoint loading."""
+
 import timm
 import torch
 
@@ -8,6 +10,7 @@ from pyiqa.archs.hypernet_arch import HyperNet
 def test_hyperiqa_local_pretrained_model_path_does_not_download_backbone(
     monkeypatch, tmp_path
 ):
+    """Test that a local HyperIQA checkpoint does not download the backbone."""
     real_create_model = timm.create_model
 
     template = HyperNet(pretrained=False, backbone_pretrain=False)
@@ -36,6 +39,7 @@ def test_hyperiqa_local_pretrained_model_path_does_not_download_backbone(
 
 
 def test_backbone_pretraining_defaults(monkeypatch):
+    """Test that backbone pretraining defaults on and follows the flag."""
     real_create_model = timm.create_model
     seen_flags = []
 

@@ -1,4 +1,4 @@
-r"""LAION-Aesthetics Predictor
+r"""LAION-Aesthetics Predictor.
 
 Introduced by: https://github.com/christophschuhmann/improved-aesthetic-predictor
 """

@@ -1,3 +1,4 @@
+"""DBCNN model with coarse-to-fine training and finetuning stages."""
 
 from pyiqa.utils import get_root_logger
 from pyiqa.utils.registry import MODEL_REGISTRY
@@ -10,10 +11,16 @@ class DBCNNModel(GeneralIQAModel):
     """General module to train an IQA network."""
 
     def __init__(self, opt):
+        """Initialize the DBCNN model from options.
+
+        Args:
+            opt (dict): Model and training options.
+        """
         super(DBCNNModel, self).__init__(opt)
         self.train_stage = 'train'
 
     def reset_optimizers_finetune(self):
+        """Reset all parameters, optimizer, and schedulers for finetuning."""
         logger = get_root_logger()
         logger.info('\n Start finetune stage. Set all parameters trainable\n')
         train_opt = self.opt['train']
@@ -33,6 +40,11 @@ class DBCNNModel(GeneralIQAModel):
         self.setup_schedulers('scheduler_finetune')
 
     def optimize_parameters(self, current_iter):
+        """Run a training iteration, entering the finetuning stage when scheduled.
+
+        Args:
+            current_iter (int): Current training iteration.
+        """
         if (
             current_iter >= self.opt['train']['finetune_start_iter']
             and self.train_stage != 'finetune'

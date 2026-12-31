@@ -1,4 +1,5 @@
-r"""MetaIQA Model wrapper for pyiqa.
+r"""MetaIQA model wrapper for pyiqa.
+
 Reference: Zhu, Hancheng, et al. "MetaIQA: Deep Meta-Learning for No-Reference Image Quality Assessment." CVPR 2020.
 Re-implemented and optimized for pyiqa ecosystem.
 """
@@ -20,9 +21,8 @@ default_model_urls = {
 
 
 class BaselineModel1(nn.Module):
-    """Convolutional regression baseline used by the MetaIQA meta-learning model.
+    """Convolutional regression baseline used by the MetaIQA meta-learning model."""
 
-    """
     def __init__(self, num_classes=1, keep_probability=0.5, inputsize=1000):
         """Initialize the baseline model1 and configure its layers, parameters, and optional pretrained state.
 
@@ -68,9 +68,8 @@ class BaselineModel1(nn.Module):
 
 @ARCH_REGISTRY.register()
 class MetaIQA(nn.Module):
-    """Meta-learning model that predicts image quality from query/reference image features.
+    """Meta-learning model predicting image quality from query/reference features."""
 
-    """
     def __init__(self, pretrained=True, pretrained_model_path=None, **kwargs):
         """Initialize the meta iqa and configure its layers, parameters, and optional pretrained state.
 

@@ -1,3 +1,5 @@
+"""Loss reduction and weighting utilities."""
+
 import functools
 from torch.nn import functional as F
 
@@ -34,24 +36,26 @@ def weight_reduce_loss(loss, weight=None, reduction='mean'):
     Returns:
         Tensor: Loss values.
     """
-    # if weight is specified, apply element-wise weight
-    if weight is not None:
-        assert weight.dim() == loss.dim()
-        assert weight.size(1) == 1 or weight.size(1) == loss.size(1)
-        loss = loss * weight
+    if weight is None:
+        return reduce_loss(loss, reduction)
 
-    # if weight is not specified or reduction is sum, just reduce the loss
-    if weight is None or reduction == 'sum':
-        loss = reduce_loss(loss, reduction)
-    # if reduction is mean, then compute mean over weight region
-    elif reduction == 'mean':
-        if weight.size(1) > 1:
-            weight = weight.sum()
-        else:
-            weight = weight.sum() * loss.size(1)
-        loss = loss.sum() / weight
-
-    return loss
+    # One score per sample can be returned as (N,) or (N, 1).
+    if weight.ndim == 1 and loss.ndim == 2 and loss.size(1) == 1:
+        weight = weight[:, None]
+    if weight.ndim != loss.ndim or any(
+        w != 1 and w != n for w, n in zip(weight.shape, loss.shape)
+    ):
+        raise ValueError(
+            f'Weight shape {weight.shape} does not match loss {loss.shape}'
+        )
+    weight = weight.expand_as(loss)
+    weighted = loss * weight
+    if reduction == 'mean':
+        # Mask both operands before division so backward never sees a zero divisor.
+        total = weight.sum()
+        empty = total == 0
+        return weighted.sum().masked_fill(empty, 0) / total.masked_fill(empty, 1)
+    return reduce_loss(weighted, reduction)
 
 
 def weighted_loss(loss_func):

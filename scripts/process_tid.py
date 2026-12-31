@@ -1,3 +1,5 @@
+"""Generate the TID metadata CSV and random train/val splits."""
+
 import os
 import random
 import pickle
@@ -6,6 +8,7 @@ import pandas as pd
 
 
 def get_meta_info(root_dir, save_meta_path):
+    """Build the TID metadata CSV with reference, distorted names, MOS and std."""
     mos_file = os.path.join(root_dir, 'mos_with_names.txt')
     std_file = os.path.join(root_dir, 'mos_std.txt')
 
@@ -26,6 +29,7 @@ def get_meta_info(root_dir, save_meta_path):
 
 
 def get_random_splits(meta_info_file, save_path, seed=123):
+    """Create random train/val splits over TID reference images and save them."""
     random.seed(seed)
     ratio = 0.8
 

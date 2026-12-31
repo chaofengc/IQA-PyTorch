@@ -1,4 +1,4 @@
-"""LIQE Model
+"""LIQE model.
 
 github repo link: https://github.com/zwx8981/LIQE
 

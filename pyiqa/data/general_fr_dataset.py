@@ -1,3 +1,5 @@
+"""General full-reference dataset with a meta info file."""
+
 from PIL import Image
 from os import path as osp
 
@@ -16,6 +18,11 @@ class GeneralFRDataset(BaseIQADataset):
     """General Full Reference dataset with meta info file."""
 
     def init_path_mos(self, opt):
+        """Initialize reference path, image path, and MOS triples from the meta info.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         super().init_path_mos(opt)
 
         target_img_folder = opt['dataroot_target']
@@ -31,6 +38,11 @@ class GeneralFRDataset(BaseIQADataset):
             self.paths_mos.append([ref_path, img_path, mos_label])
 
     def get_transforms(self, opt):
+        """Build paired and common image transforms from the options.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         # do paired transform first and then do common transform
         paired_transform_list = []
         augment_dict = opt.get('augment', None)
@@ -47,6 +59,11 @@ class GeneralFRDataset(BaseIQADataset):
         self.common_trans = tf.Compose(common_transform_list)
 
     def mos_normalize(self, opt):
+        """Normalize MOS labels to [0, 1] with higher values better when enabled.
+
+        Args:
+            opt (dict): Dataset configuration.
+        """
         mos_range = opt.get('mos_range', None)
         mos_lower_better = opt.get('lower_better', None)
         mos_normalize = opt.get('mos_normalize', False)
@@ -70,6 +87,15 @@ class GeneralFRDataset(BaseIQADataset):
             )
 
     def __getitem__(self, index):
+        """Return the distorted and reference image tensors and MOS label.
+
+        Args:
+            index (int): Sample index.
+
+        Returns:
+            dict: Sample with image tensor, reference tensor, MOS label tensor,
+            and image paths.
+        """
         ref_path = self.paths_mos[index][0]
         img_path = self.paths_mos[index][1]
         mos_label = self.paths_mos[index][2]

@@ -1,3 +1,5 @@
+"""General metric tests for calibration, device consistency and gradients."""
+
 import copy
 import weakref
 from functools import wraps
@@ -25,6 +27,7 @@ CALBR_SUMMARY_FILE = './ResultsCalibra/calibration_summary.csv'
 
 
 def metrics_with_official_results():
+    """Load the official reference scores as a DataFrame indexed by metric."""
     return pd.read_csv(
         OFFICIAL_RESULT_FILE, index_col='Method', keep_default_na=False, na_values=['']
     )
@@ -42,6 +45,7 @@ def calibration_summary(scores):
 
 
 def test_calibration_summary_partial_reference():
+    """Test that calibration summary MAE skips missing reference pairs."""
     scores = pd.DataFrame(
         [[1.0, 3.0, None], [1.1, 2.9, 8.0]], index=['metric', 'metric(ours)']
     )
@@ -79,6 +83,7 @@ def calibration_batches():
 
 @pytest.mark.parametrize('layer_type', ['encoder', 'decoder'])
 def test_topiq_attention_without_weights(layer_type, comparison_device, monkeypatch):
+    """Test that ToPIQ attention layers match a reference forward and backward pass."""
     from pyiqa.archs.topiq_arch import TransformerDecoderLayer, TransformerEncoderLayer
 
     device = comparison_device
@@ -129,6 +134,7 @@ def test_topiq_attention_without_weights(layer_type, comparison_device, monkeypa
 
 @pytest.mark.parametrize('metric_name', ['topiq_nr', 'topiq_fr'])
 def test_topiq_releases_processed_features(metric_name):
+    """Test that ToPIQ releases processed feature maps between levels."""
     metric = pyiqa.create_metric(
         metric_name, device='cpu', pretrained=False, backbone_pretrain=False
     )
@@ -174,6 +180,7 @@ def _mps_fallback(test):
     return run
 
 
+@pytest.mark.network
 @pytest.mark.calibration
 @pytest.mark.parametrize(
     'metric_name',
@@ -181,6 +188,7 @@ def _mps_fallback(test):
 )
 @_mps_fallback
 def test_match_official_with_given_cases(calibration_batches, metric_name, device):
+    """Test that metric scores match official results within calibration tolerances."""
     official = metrics_with_official_results().loc[metric_name]
     metric = pyiqa.create_metric(metric_name, device=device)
     measured = {}
@@ -217,6 +225,9 @@ def _eval_metric(name, device, **kwargs):
     return metric
 
 
+@pytest.mark.slow
+@pytest.mark.network
+@pytest.mark.gpu
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -237,6 +248,7 @@ def _eval_metric(name, device, **kwargs):
 @_mps_fallback
 def test_cpu_gpu_consistency(metric_name, device):
     """Test if the metric results are consistent between CPU and GPU.
+
     ahiq, fid, vsi are not tested because:
         1. ahiq uses random patch sampling;
         2. fid requires directory inputs;
@@ -256,6 +268,8 @@ def test_cpu_gpu_consistency(metric_name, device):
     )
 
 
+@pytest.mark.slow
+@pytest.mark.network
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -279,6 +293,7 @@ def test_cpu_gpu_consistency(metric_name, device):
 @_mps_fallback
 def test_gradient_backward(metric_name, device):
     """Test if the metric can be used in a gradient descent process.
+
     pi, nrqm and fid are not tested because they are not differentiable.
     mad and vsi give NaN with random input.
     """
@@ -305,6 +320,8 @@ def test_gradient_backward(metric_name, device):
         torch.cuda.empty_cache()
 
 
+@pytest.mark.slow
+@pytest.mark.network
 @pytest.mark.parametrize(
     'metric_name',
     pyiqa.list_models(
@@ -313,6 +330,7 @@ def test_gradient_backward(metric_name, device):
 )
 @_mps_fallback
 def test_forward(metric_name, device):
+    """Test that each metric's forward pass returns a score."""
     if 'qalign' in metric_name and device.type != 'cuda':
         pytest.skip('Q-Align requires CUDA')
 

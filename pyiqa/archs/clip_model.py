@@ -87,7 +87,7 @@ def _download(url: str, root: str):
 
 
 def available_models() -> List[str]:
-    """Returns the names of available CLIP models"""
+    """Return the names of available CLIP models."""
     return list(_MODELS.keys())
 
 
@@ -97,7 +97,8 @@ def load(
     jit: bool = False,
     download_root: str = None,
 ):
-    """Load a CLIP model
+    """Load a CLIP model.
+
     Parameters
     ----------
     name : str
@@ -108,6 +109,7 @@ def load(
         Whether to load the optimized JIT model or more hackable non-JIT model (default).
     download_root: str
         path to download the model files; by default, it uses "~/.cache/clip"
+
     Returns
     -------
     model : torch.nn.Module
@@ -232,9 +234,8 @@ def load(
 
 
 class Bottleneck(nn.Module):
-    """Residual bottleneck block used in the CLIP modified ResNet visual encoder.
+    """Residual bottleneck block used in the CLIP modified ResNet visual encoder."""
 
-    """
     expansion = 4
 
     def __init__(self, inplanes, planes, stride=1):
@@ -309,9 +310,8 @@ class Bottleneck(nn.Module):
 
 
 class AttentionPool2d(nn.Module):
-    """Attention-based pooling layer that reduces a spatial feature map to a global embedding.
+    """Attention-based pooling layer producing a global embedding."""
 
-    """
     def __init__(
         self, spacial_dim: int, embed_dim: int, num_heads: int, output_dim: int = None
     ):
@@ -394,8 +394,8 @@ class AttentionPool2d(nn.Module):
 
 
 class ModifiedResNet(nn.Module):
-    """
-    A ResNet class that is similar to torchvision's but contains the following changes:
+    """A ResNet class similar to torchvision's with the following changes.
+
     - There are now 3 "stem" convolutions as opposed to 1, with an average pool instead of a max pool.
     - Performs anti-aliasing strided convolutions, where an avgpool is prepended to convolutions with stride > 1
     - The final pooling layer is a QKV attention instead of an average pool
@@ -566,9 +566,8 @@ class LayerNorm(nn.LayerNorm):
 
 
 class QuickGELU(nn.Module):
-    """Fast GELU-style activation used by the CLIP transformer.
+    """Fast GELU-style activation used by the CLIP transformer."""
 
-    """
     def forward(self, x: torch.Tensor):
         """Compute the CLIP prediction for the supplied image or image pair.
 
@@ -582,9 +581,8 @@ class QuickGELU(nn.Module):
 
 
 class ResidualAttentionBlock(nn.Module):
-    """Transformer block with multi-head self-attention and a residual MLP.
+    """Transformer block with multi-head self-attention and a residual MLP."""
 
-    """
     def __init__(self, d_model: int, n_head: int, attn_mask: torch.Tensor = None):
         """Initialize the residual attention block and configure its layers, parameters, and optional pretrained state.
 
@@ -640,9 +638,8 @@ class ResidualAttentionBlock(nn.Module):
 
 
 class Transformer(nn.Module):
-    """Stack of residual attention blocks used by the CLIP text or visual encoder.
+    """Stack of residual attention blocks used by the CLIP text or visual encoder."""
 
-    """
     def __init__(
         self, width: int, layers: int, heads: int, attn_mask: torch.Tensor = None
     ):
@@ -674,9 +671,8 @@ class Transformer(nn.Module):
 
 
 class VisionTransformer(nn.Module):
-    """Patch-based visual transformer that maps an image batch to CLIP embeddings or patch tokens.
+    """Patch-based visual transformer mapping images to CLIP embeddings or tokens."""
 
-    """
     def __init__(
         self,
         input_resolution: int,
@@ -776,9 +772,8 @@ class VisionTransformer(nn.Module):
 
 
 class CLIP(nn.Module):
-    """Dual encoder that maps images and tokenized text into a shared embedding space and computes scaled similarities.
+    """Dual CLIP encoder mapping images and tokenized text into a shared space."""
 
-    """
     def __init__(
         self,
         embed_dim: int,
@@ -852,9 +847,7 @@ class CLIP(nn.Module):
         self.initialize_parameters()
 
     def initialize_parameters(self):
-        """Initialize CLIP embedding, attention, and projection parameters.
-
-        """
+        """Initialize CLIP embedding, attention, and projection parameters."""
         nn.init.normal_(self.token_embedding.weight, std=0.02)
         nn.init.normal_(self.positional_embedding, std=0.01)
 
@@ -977,7 +970,7 @@ class CLIP(nn.Module):
 
 
 def convert_weights(model: nn.Module):
-    """Convert applicable model parameters to fp16"""
+    """Convert applicable model parameters to fp16."""
 
     def _convert_weights_to_fp16(l):
         """Perform the internal convert weights to fp16 operation used by clip.

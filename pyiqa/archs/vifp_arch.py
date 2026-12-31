@@ -11,7 +11,18 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 @ARCH_REGISTRY.register()
 class VIFp(nn.Module):
+    """Compute the pixel-domain Visual Information Fidelity metric."""
+
     def forward(self, x, y):
+        """Compute the pixel-domain VIF score between distorted and reference images.
+
+        Args:
+            x (torch.Tensor): Distorted image tensor with shape (N, C, H, W).
+            y (torch.Tensor): Reference image tensor with shape (N, C, H, W).
+
+        Returns:
+            torch.Tensor: VIFp scores for each image pair.
+        """
         if min(x.shape[-2:]) < 41:
             raise ValueError('VIFp needs images at least 41 pixels on each side.')
         pair = matlab_gray(torch.cat([y, x]))

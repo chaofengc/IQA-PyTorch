@@ -1,6 +1,6 @@
-"""Inception score metric, proposed by
+"""Inception score (IS) metric.
 
-Salimans, Tim, Ian Goodfellow, Wojciech Zaremba, Vicki Cheung, Alec Radford, and Xi Chen. "Improved techniques for training gans." Advances in neural information processing systems 29 (2016).
+Proposed by Salimans, Tim, Ian Goodfellow, Wojciech Zaremba, Vicki Cheung, Alec Radford, and Xi Chen. "Improved techniques for training gans." Advances in neural information processing systems 29 (2016).
 
 Reference codes:
     - https://github.com/openai/improved-gan/tree/master/inception_score

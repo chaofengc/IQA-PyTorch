@@ -1,4 +1,4 @@
-r"""MAD Metric
+r"""Most Apparent Distortion (MAD) metric.
 
 Created by: https://github.com/dingkeyan93/IQA-optimization/blob/master/IQA_pytorch/MAD.py
 
@@ -487,9 +487,13 @@ def lo_index(ref, dst):
 
 @ARCH_REGISTRY.register()
 class MAD(torch.nn.Module):
-    r"""Args:
-        - channel: Number of input channel.
-        - test_y_channel: bool, whether to use y channel on ycbcr which mimics official matlab code.
+    r"""Compute the Most Apparent Distortion (MAD) metric.
+
+    Args:
+        channels (int): Number of input channels.
+        test_y_channel (bool): Whether to use the Y channel on YCbCr, which mimics
+            the official matlab code.
+
     References:
         Larson, Eric Cooper, and Damon Michael Chandler. "Most apparent distortion: full-reference
         image quality assessment and the role of strategy." Journal of electronic imaging 19, no. 1
@@ -510,6 +514,7 @@ class MAD(torch.nn.Module):
 
     def mad(self, ref, dst):
         r"""Compute MAD for a batch of images.
+
         Args:
             ref: An reference tensor. Shape :math:`(N, C, H, W)`.
             dst: A distortion tensor. Shape :math:`(N, C, H, W)`.
@@ -533,12 +538,14 @@ class MAD(torch.nn.Module):
         return MAD.mean(1)
 
     def forward(self, X, Y):
-        r"""Computation of CW-SSIM metric.
+        r"""Compute MAD scores for distorted and reference image batches.
+
         Args:
             X: An input tensor. Shape :math:`(N, C, H, W)`.
             Y: A target tensor. Shape :math:`(N, C, H, W)`.
+
         Returns:
-            Value of MAD metric in [0, 1] range.
+            MAD score for each image pair in the batch.
         """
         assert X.shape == Y.shape, (
             f'Input and reference images should have the same shape, but got {X.shape} and {Y.shape}'

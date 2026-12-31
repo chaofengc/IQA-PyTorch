@@ -1,3 +1,5 @@
+"""Tests for PIQE padding to block-size multiples."""
+
 import pytest
 import torch
 

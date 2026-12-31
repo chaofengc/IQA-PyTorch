@@ -9,7 +9,7 @@ from pyiqa.utils.registry import ARCH_REGISTRY
 
 
 def _masked_deviation(luminance):
-    """Population standard deviation of the masked similarity map at one scale."""
+    """Compute the population standard deviation of the masked similarity map at one scale."""
     gx, gy = gradient_magnitude(luminance, prewitt=True).chunk(2)
     # With alpha=0.5, this form gives exactly one for identical gradients.
     denominator = gx.square() + gy.square() - 0.5 * gx * gy + 170
@@ -22,10 +22,24 @@ class MS_GMSD(nn.Module):
     """Four-scale masked gradient deviation, optionally including YIQ chroma."""
 
     def __init__(self, chromatic=False):
+        """Initialize the MS-GMSD metric.
+
+        Args:
+            chromatic (bool): Whether to include YIQ chroma channels in the score.
+        """
         super().__init__()
         self.chromatic = chromatic
 
     def forward(self, x, y):
+        """Compute the MS-GMSD score between distorted and reference images.
+
+        Args:
+            x (torch.Tensor): Distorted images of shape ``(N, C, H, W)`` in ``[0, 1]``.
+            y (torch.Tensor): Reference images with the same shape as ``x``.
+
+        Returns:
+            torch.Tensor: Per-image MS-GMSD scores of shape ``(N,)``; lower is better.
+        """
         if x.shape != y.shape or min(x.shape[-2:]) < 8:
             raise ValueError('MS-GMSD requires matching images of at least 8x8 pixels.')
         if x.size(1) not in (1, 3) or (self.chromatic and x.size(1) != 3):

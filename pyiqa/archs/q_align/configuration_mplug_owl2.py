@@ -15,10 +15,10 @@ logger = logging.get_logger(__name__)
 
 
 class LlamaConfig(PretrainedConfig):
-    r"""
-    This is the configuration class to store the configuration of a [`LlamaModel`]. It is used to instantiate an LLaMA
-    model according to the specified arguments, defining the model architecture. Instantiating a configuration with the
-    defaults will yield a similar configuration to that of the LLaMA-7B.
+    r"""Configuration class to store the configuration of a [`LlamaModel`].
+
+    It is used to instantiate an LLaMA model according to the specified arguments, defining the model architecture.
+    Instantiating a configuration with the defaults will yield a similar configuration to that of the LLaMA-7B.
 
     Configuration objects inherit from [`PretrainedConfig`] and can be used to control the model outputs. Read the
     documentation from [`PretrainedConfig`] for more information.
@@ -94,7 +94,9 @@ class LlamaConfig(PretrainedConfig):
 
     >>> # Accessing the model configuration
     >>> configuration = model.config
-    ```"""
+    ```
+    """
+
     model_type = "llama"
     keys_to_ignore_at_inference = ["past_key_values"]
 
@@ -148,7 +150,8 @@ class LlamaConfig(PretrainedConfig):
             kwargs: Additional options forwarded to PretrainedConfig.
 
         Returns:
-            None. Sets configuration attributes used to construct a LLaMA model."""
+            None. Sets configuration attributes used to construct a LLaMA model.
+        """
         self.vocab_size = vocab_size
         self.max_position_embeddings = max_position_embeddings
         self.hidden_size = hidden_size
@@ -182,9 +185,7 @@ class LlamaConfig(PretrainedConfig):
         )
 
     def _rope_scaling_validation(self):
-        """
-        Validate the `rope_scaling` configuration.
-        """
+        """Validate the `rope_scaling` configuration."""
         if self.rope_scaling is None:
             return
 
@@ -204,44 +205,16 @@ class LlamaConfig(PretrainedConfig):
 
             
 class MplugOwlVisionConfig(PretrainedConfig):
-    r"""
-    This is the configuration class to store the configuration of a [`MplugOwlVisionModel`]. It is used to instantiate
-    a
-     mPLUG-Owl vision encoder according to the specified arguments, defining the model architecture. Instantiating a
-     configuration defaults will yield a similar configuration to that of the mPLUG-Owl
-     [x-plug/x_plug-llama-7b](https://huggingface.co/x-plug/x_plug-llama-7b) architecture.
+    r"""Configure the mPLUG-Owl vision encoder.
 
-     Configuration objects inherit from [`PretrainedConfig`] and can be used to control the model outputs. Read the
-     documentation from [`PretrainedConfig`] for more information.
+    The defaults approximate the vision encoder in
+    `x-plug/x_plug-llama-7b <https://huggingface.co/x-plug/x_plug-llama-7b>`_.
+    The configuration inherits output controls from ``PretrainedConfig``.
 
-     Args:
-         hidden_size (`int`, *optional*, defaults to 768):
-             Dimensionality of the encoder layers and the pooler layer.
-         intermediate_size (`int`, *optional*, defaults to 3072):
-             Dimensionality of the "intermediate" (i.e., feed-forward) layer in the Transformer encoder.
-         num_hidden_layers (`int`, *optional*, defaults to 12):
-             Number of hidden layers in the Transformer encoder.
-         num_attention_heads (`int`, *optional*, defaults to 12):
-             Number of attention heads for each attention layer in the Transformer encoder.
-         image_size (`int`, *optional*, defaults to 224):
-             The size (resolution) of each image.
-         patch_size (`int`, *optional*, defaults to 32):
-             The size (resolution) of each patch.
-         hidden_act (`str` or `function`, *optional*, defaults to `"quick_gelu"`):
-             The non-linear activation function (function or string) in the encoder and pooler. If string, `"gelu"`,
-             `"relu"`, `"selu"` and `"gelu_new"` ``"quick_gelu"` are supported.
-         layer_norm_eps (`float`, *optional*, defaults to 1e-5):
-             The epsilon used by the layer normalization layers.
-         attention_dropout (`float`, *optional*, defaults to 0.0):
-             The dropout ratio for the attention probabilities.
-         initializer_range (`float`, *optional*, defaults to 0.02):
-             The standard deviation of the truncated_normal_initializer for initializing all weight matrices.
-         initializer_factor (`float`, *optional*, defaults to 1):
-             A factor for initializing all weight matrices (should be kept to 1, used internally for initialization
-             testing).
-
-
-     ```"""
+    The default encoder uses 24 layers with a hidden size of 1024 and
+    16 attention heads. It splits each 448 × 448 RGB image into a grid
+    of 32 × 32 patches, each measuring 14 × 14 pixels.
+    """
 
     model_type = "mplug_owl_vision_model"
 
@@ -283,7 +256,8 @@ class MplugOwlVisionConfig(PretrainedConfig):
             kwargs: Additional options forwarded to PretrainedConfig.
 
         Returns:
-            None. Stores the vision architecture settings on the configuration."""
+            None. Stores the vision architecture settings on the configuration.
+        """
         super().__init__(**kwargs)
         self.hidden_size = hidden_size
         self.intermediate_size = intermediate_size
@@ -309,7 +283,8 @@ class MplugOwlVisionConfig(PretrainedConfig):
             kwargs: Keyword arguments forwarded to the upstream implementation.
 
         Returns:
-            An instance of the configuration class populated from the loaded dictionary."""
+            An instance of the configuration class populated from the loaded dictionary.
+        """
         config_dict, kwargs = cls.get_config_dict(pretrained_model_name_or_path, **kwargs)
 
         # get the vision config dict if we are loading from MplugOwlConfig
@@ -327,6 +302,7 @@ class MplugOwlVisionConfig(PretrainedConfig):
 
 class MplugOwlVisualAbstractorConfig(PretrainedConfig):
     """Configuration for the learnable-query visual cross-attention abstractor."""
+
     model_type = "mplug_owl_visual_abstract"
 
     def __init__(
@@ -359,7 +335,8 @@ class MplugOwlVisualAbstractorConfig(PretrainedConfig):
             kwargs: Additional options forwarded to PretrainedConfig.
 
         Returns:
-            None. Stores the abstractor dimensions and uses grid_size=32 when no grid is supplied."""
+            None. Stores the abstractor dimensions and uses grid_size=32 when no grid is supplied.
+        """
         super().__init__(**kwargs)
         self.hidden_size = hidden_size
         self.num_learnable_queries = num_learnable_queries
@@ -381,7 +358,8 @@ class MplugOwlVisualAbstractorConfig(PretrainedConfig):
             kwargs: Keyword arguments forwarded to the upstream implementation.
 
         Returns:
-            An instance of the configuration class populated from the loaded dictionary."""
+            An instance of the configuration class populated from the loaded dictionary.
+        """
         config_dict, kwargs = cls.get_config_dict(pretrained_model_name_or_path, **kwargs)
 
         # get the visual_abstractor config dict if we are loading from MplugOwlConfig
@@ -405,6 +383,7 @@ DEFAULT_VISUAL_CONFIG = {
 
 class MPLUGOwl2Config(LlamaConfig):
     """Combined LLaMA and visual configuration for the mPLUG-Owl2 model."""
+
     model_type = "mplug_owl2"
 
     def __init__(self, visual_config=None, **kwargs):
@@ -415,7 +394,8 @@ class MPLUGOwl2Config(LlamaConfig):
             kwargs: LLaMA configuration options forwarded to LlamaConfig.
 
         Returns:
-            None. Stores visual_config and initializes inherited language-model settings."""
+            None. Stores visual_config and initializes inherited language-model settings.
+        """
         if visual_config is None:
             self.visual_config = DEFAULT_VISUAL_CONFIG
         else:

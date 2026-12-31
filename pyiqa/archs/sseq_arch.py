@@ -1,4 +1,7 @@
-"""Spatial and spectral entropies. https://github.com/utlive/SSEQ"""
+"""Spatial and spectral entropy (SSEQ) metric.
+
+Reference: https://github.com/utlive/SSEQ
+"""
 
 import torch
 from torch import nn
@@ -24,6 +27,14 @@ def _statistics(prob):
 
 
 def sseq_features(x):
+    """Extract spatial and spectral entropy features over three image scales.
+
+    Args:
+        x: Input image batch shaped ``(N, C, H, W)`` with at least 16 pixels per side.
+
+    Returns:
+        torch.Tensor: Feature tensor shaped ``(N, 12)``.
+    """
     if min(x.shape[-2:]) < 16:
         raise ValueError('SSEQ requires at least 16 pixels along each axis.')
     image = matlab_gray(x)
@@ -47,7 +58,15 @@ def sseq_features(x):
 
 @ARCH_REGISTRY.register()
 class SSEQ(nn.Module):
+    """Spatial and spectral entropy (SSEQ) no-reference quality metric."""
+
     def __init__(self, pretrained_model_path=None):
+        """Initialize the SSEQ model and load its SVM regression weights.
+
+        Args:
+            pretrained_model_path (str, optional): Path to a local MATLAB model
+                file. Defaults to downloading the official SSEQ model.
+        """
         super().__init__()
         model = load_mat_model(
             pretrained_model_path,
@@ -60,5 +79,13 @@ class SSEQ(nn.Module):
         self.register_buffer('span', torch.Tensor(model['fmax'] - model['fmin']))
 
     def forward(self, x):
+        """Compute SSEQ scores for a batch of images.
+
+        Args:
+            x (torch.Tensor): Input images shaped ``(N, C, H, W)``.
+
+        Returns:
+            torch.Tensor: Per-image SSEQ quality scores.
+        """
         features = 2 * (sseq_features(x) - self.minimum) / self.span - 1
         return self.svm(features[:, None]) * 50 + 50

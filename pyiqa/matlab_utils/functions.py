@@ -1,3 +1,5 @@
+"""MATLAB-equivalent image processing utilities."""
+
 import math
 import numpy as np
 import torch
@@ -8,12 +10,17 @@ from .padding import ExactPadding2d, to_2tuple, symm_pad
 def fspecial(
     size=None, sigma=None, channels=1, filter_type='gaussian', dtype=torch.float32
 ):
-    r"""Function same as 'fspecial' in MATLAB, only support gaussian now.
+    r"""Create a filter like MATLAB's ``fspecial``; only Gaussian is supported.
+
     Args:
         size (int or tuple): size of window
         sigma (float): sigma of gaussian
         channels (int): channels of output
+        filter_type (str): Filter type; only 'gaussian' is supported.
         dtype (torch.dtype): Precision of the returned filter.
+
+    Returns:
+        torch.Tensor: Filter tensor of shape (channels, 1, H, W).
     """
     if filter_type == 'gaussian':
         shape = to_2tuple(size)
@@ -33,7 +40,8 @@ def fspecial(
 
 
 def conv2d(input, weight, bias=None, stride=1, padding='same', dilation=1, groups=1):
-    """Matlab like conv2, weights needs to be flipped.
+    """Compute a MATLAB-like 2D convolution with flipped weights.
+
     Args:
         input (tensor): (b, c, h, w)
         weight (tensor): (out_ch, in_ch, kh, kw), conv weight
@@ -41,6 +49,10 @@ def conv2d(input, weight, bias=None, stride=1, padding='same', dilation=1, group
         stride (int or tuple): conv stride
         padding (str): padding mode
         dilation (int): conv dilation
+        groups (int): groups of conv
+
+    Returns:
+        torch.Tensor: Convolution output.
     """
     kernel_size = weight.shape[2:]
     pad_func = ExactPadding2d(kernel_size, stride, dilation, mode=padding)
@@ -51,13 +63,19 @@ def conv2d(input, weight, bias=None, stride=1, padding='same', dilation=1, group
 
 
 def imfilter(input, weight, bias=None, stride=1, padding='same', dilation=1, groups=1):
-    """imfilter same as matlab.
+    """Filter an input tensor like MATLAB's ``imfilter``.
+
     Args:
         input (tensor): (b, c, h, w) tensor to be filtered
         weight (tensor): (out_ch, in_ch, kh, kw) filter kernel
+        bias (bool or None): bias
+        stride (int or tuple): conv stride
         padding (str): padding mode
         dilation (int): dilation of conv
         groups (int): groups of conv
+
+    Returns:
+        torch.Tensor: Filtered tensor.
     """
     kernel_size = weight.shape[2:]
     pad_func = ExactPadding2d(kernel_size, stride, dilation, mode=padding)
@@ -68,6 +86,16 @@ def imfilter(input, weight, bias=None, stride=1, padding='same', dilation=1, gro
 
 
 def filter2(input, weight, shape='same'):
+    """Filter an image with a kernel, like MATLAB's ``filter2``.
+
+    Args:
+        input (Tensor): Input tensor of shape (b, c, h, w).
+        weight (Tensor): Filter kernel of shape (out_ch, in_ch, kh, kw).
+        shape (str): Output shape mode, 'same' or 'valid'. Default: 'same'.
+
+    Returns:
+        Tensor: Filtered tensor.
+    """
     if shape == 'same':
         return imfilter(input, weight, groups=input.shape[1])
     elif shape == 'valid':
@@ -77,15 +105,17 @@ def filter2(input, weight, shape='same'):
 
 
 def dct(x, norm=None):
-    """
-    Discrete Cosine Transform, Type II (a.k.a. the DCT)
+    """Compute the Type-II Discrete Cosine Transform over the last dimension.
+
     For the meaning of the parameter `norm`, see:
     https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.fftpack.dct.html
+
     Args:
-        x: the input signal
-        norm: the normalization, None or 'ortho'
+        x (torch.Tensor): the input signal
+        norm (str, optional): the normalization, None or 'ortho'
+
     Return:
-        the DCT-II of the signal over the last dimension
+        torch.Tensor: the DCT-II of the signal over the last dimension
     """
     x_shape = x.shape
     N = x_shape[-1]
@@ -111,13 +141,17 @@ def dct(x, norm=None):
 
 
 def dct2d(x, norm='ortho'):
-    """
-    2-dimensional Discrete Cosine Transform, Type II (a.k.a. the DCT)
+    """Compute the 2D Type-II Discrete Cosine Transform.
+
     For the meaning of the parameter `norm`, see:
     https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.fftpack.dct.html
-    :param x: the input signal
-    :param norm: the normalization, None or 'ortho'
-    :return: the DCT-II of the signal over the last 2 dimensions
+
+    Args:
+        x (torch.Tensor): the input signal
+        norm (str, optional): the normalization, None or 'ortho'. Default: 'ortho'.
+
+    Return:
+        torch.Tensor: the DCT-II of the signal over the last 2 dimensions
     """
     X1 = dct(x, norm=norm)
     X2 = dct(X1.transpose(-1, -2), norm=norm)
@@ -125,17 +159,18 @@ def dct2d(x, norm='ortho'):
 
 
 def fitweibull(x, iters=50, eps=1e-2):
-    """Simulate wblfit function in matlab.
+    """Fit a two-parameter Weibull distribution by maximum likelihood.
 
-    ref: https://github.com/mlosch/python-weibullfit/blob/master/weibull/backend_pytorch.py
+    Based on the `PyTorch Weibull fitting implementation
+    <https://github.com/mlosch/python-weibullfit/blob/master/weibull/backend_pytorch.py>`_.
 
-    Fits a 2-parameter Weibull distribution to the given data using maximum-likelihood estimation.
-    :param x (tensor): (B, N), batch of samples from an (unknown) distribution. Each value must satisfy x > 0.
-    :param iters: Maximum number of iterations
-    :param eps: Stopping criterion. Fit is stopped ff the change within two iterations is smaller than eps.
-    :param use_cuda: Use gpu
-    :return: Tuple (Shape, Scale) which can be (NaN, NaN) if a fit is impossible.
-        Impossible fits may be due to 0-values in x.
+    Args:
+        x: Batch of positive samples with shape ``(B, N)``.
+        iters: Maximum number of iterations.
+        eps: Convergence tolerance for the shape estimate.
+
+    Returns:
+        Shape and scale estimates. Zero-valued samples can produce NaNs.
     """
     ln_x = torch.log(x)
     k = 1.2 / torch.std(ln_x, dim=1, keepdim=True)
@@ -168,8 +203,17 @@ def fitweibull(x, iters=50, eps=1e-2):
 
 
 def cov(tensor, rowvar=True, bias=False):
-    r"""Estimate a covariance matrix (np.cov)
+    r"""Estimate a covariance matrix like numpy's ``cov``.
+
     Ref: https://gist.github.com/ModarTensai/5ab449acba9df1a26c12060240773110
+
+    Args:
+        tensor (Tensor): Input tensor.
+        rowvar (bool): If True, each row represents a variable; otherwise each column does. Default: True.
+        bias (bool): Whether to use biased normalization. Default: False.
+
+    Returns:
+        Tensor: Covariance matrix.
     """
     tensor = tensor if rowvar else tensor.transpose(-1, -2)
     correction = int(not bias) if tensor.shape[-1] > 1 else 0
@@ -177,8 +221,9 @@ def cov(tensor, rowvar=True, bias=False):
 
 
 def nancov(x):
-    r"""Calculate nancov for batched tensor, rows that contains nan value
-    will be removed.
+    r"""Calculate nan-aware covariance for a batched tensor.
+
+    Rows that contain any NaN value are removed before computing the covariance.
 
     Args:
         x (tensor): (B, row_num, feat_dim)
@@ -199,7 +244,7 @@ def nancov(x):
 
 
 def nanmean(v, *args, inplace=False, **kwargs):
-    r"""nanmean same as matlab function: calculate mean values by removing all nan."""
+    r"""Nanmean same as matlab function: calculate mean values by removing all nan."""
     if not inplace:
         v = v.clone()
     is_nan = torch.isnan(v)
@@ -208,16 +253,16 @@ def nanmean(v, *args, inplace=False, **kwargs):
 
 
 def im2col(x, kernel, mode='sliding'):
-    r"""simple im2col as matlab
+    r"""Rearrange image patches into columns, like MATLAB's ``im2col``.
 
     Args:
-        x (Tensor): shape (b, c, h, w)
-        kernel (int): kernel size
-        mode (string):
-            - sliding (default): rearranges sliding image neighborhoods of kernel size into columns with no zero-padding
-            - distinct: rearranges discrete image blocks of kernel size into columns, zero pad right and bottom if necessary
-    Return:
-        flatten patch (Tensor): (b, h * w / kernel **2, kernel * kernel)
+        x: Image batch shaped ``(B, C, H, W)``.
+        kernel: Patch size as an integer or a height and width pair.
+        mode: ``sliding`` uses stride one without padding. ``distinct`` uses
+            non-overlapping blocks and zero-pads the right and bottom edges.
+
+    Returns:
+        Flattened patches shaped ``(B, patch_count, C * patch_height * patch_width)``.
     """
     b, c, h, w = x.shape
     kernel = to_2tuple(kernel)
@@ -243,7 +288,7 @@ def im2col(x, kernel, mode='sliding'):
 def blockproc(
     x, kernel, fun, border_size=None, pad_partial=False, pad_method='zero', **func_args
 ):
-    r"""blockproc function like matlab
+    r"""Process image blocks with a function, like MATLAB's ``blockproc``.
 
     Difference:
         - Partial blocks is discarded (if exist) for fast GPU process.
@@ -251,10 +296,11 @@ def blockproc(
     Args:
         x (tensor): shape (b, c, h, w)
         kernel (int or tuple): block size
-        func (function): function to process each block
+        fun (function): function to process each block
         border_size (int or tuple): border pixels to each block
-        pad_partial: pad partial blocks to make them full-sized, default False
-        pad_method: [zero, replicate, symmetric] how to pad partial block when pad_partial is set True
+        pad_partial (bool): pad partial blocks to make them full-sized, default False
+        pad_method (str): [zero, replicate, symmetric] how to pad partial block when pad_partial is set True
+        **func_args: additional keyword arguments forwarded to ``fun``
 
     Return:
         results (tensor): concatenated results of each block

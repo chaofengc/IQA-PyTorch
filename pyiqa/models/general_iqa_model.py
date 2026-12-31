@@ -1,3 +1,5 @@
+"""General IQA model implementing training, validation, and checkpoint logic."""
+
 import torch
 from collections import OrderedDict
 from os import path as osp
@@ -16,6 +18,11 @@ class GeneralIQAModel(BaseModel):
     """General module to train an IQA network."""
 
     def __init__(self, opt):
+        """Initialize the network and optionally load pretrained weights.
+
+        Args:
+            opt (dict): Model and training options.
+        """
         super(GeneralIQAModel, self).__init__(opt)
 
         # define network
@@ -38,6 +45,7 @@ class GeneralIQAModel(BaseModel):
             self.init_training_settings()
 
     def init_training_settings(self):
+        """Set up the best-network copy, losses, optimizers, and schedulers."""
         self.net.train()
         train_opt = self.opt['train']
 
@@ -60,6 +68,7 @@ class GeneralIQAModel(BaseModel):
         self.setup_schedulers()
 
     def setup_optimizers(self):
+        """Build the optimizer with optional per-module learning rates."""
         train_opt = self.opt['train']
         optim_opt = train_opt['optim']
 
@@ -121,6 +130,12 @@ class GeneralIQAModel(BaseModel):
         self.optimizers.append(self.optimizer)
 
     def feed_data(self, data):
+        """Load input images, optional labels, and reference images.
+
+        Args:
+            data (dict): Batch containing image and optional label/reference
+                tensors.
+        """
         self.img_input = data['img'].to(self.device)
 
         if 'mos_label' in data:
@@ -136,12 +151,25 @@ class GeneralIQAModel(BaseModel):
             self.use_ref = self.opt['train']['use_ref']
 
     def net_forward(self, net):
+        """Run the network with or without reference images.
+
+        Args:
+            net (torch.nn.Module): Network to run.
+
+        Returns:
+            Network output scores.
+        """
         if self.use_ref:
             return net(self.img_input, self.ref_input)
         else:
             return net(self.img_input)
 
     def optimize_parameters(self, current_iter):
+        """Run one optimization step and record training metrics.
+
+        Args:
+            current_iter (int): Current training iteration.
+        """
         self.optimizer.zero_grad()
         self.output_score = self.net_forward(self.net)
 
@@ -172,16 +200,33 @@ class GeneralIQAModel(BaseModel):
             )
 
     def test(self):
+        """Run inference on the current batch and restore training mode."""
         self.net.eval()
         with torch.no_grad():
             self.output_score = self.net_forward(self.net)
         self.net.train()
 
     def dist_validation(self, dataloader, current_iter, tb_logger, save_img):
+        """Run validation only on the rank-zero process.
+
+        Args:
+            dataloader (torch.utils.data.DataLoader): Validation data loader.
+            current_iter (int): Current iteration.
+            tb_logger: Tensorboard logger or ``None``.
+            save_img (bool): Whether to save validation visualizations.
+        """
         if self.opt['rank'] == 0:
             self.nondist_validation(dataloader, current_iter, tb_logger, save_img)
 
     def nondist_validation(self, dataloader, current_iter, tb_logger, save_img):
+        """Evaluate the model, update best metrics, and log validation results.
+
+        Args:
+            dataloader (torch.utils.data.DataLoader): Validation data loader.
+            current_iter (int): Current iteration.
+            tb_logger: Tensorboard logger or ``None``.
+            save_img (bool): Whether to save validation visualizations.
+        """
         dataset_name = dataloader.dataset.opt['name']
         with_metrics = self.opt['val'].get('metrics') is not None
         use_pbar = self.opt['val'].get('pbar', False)
@@ -273,5 +318,12 @@ class GeneralIQAModel(BaseModel):
                 )
 
     def save(self, epoch, current_iter, save_net_label='net'):
+        """Save the network and training state.
+
+        Args:
+            epoch (int): Current epoch.
+            current_iter (int): Current iteration.
+            save_net_label (str): Label used when saving the network.
+        """
         self.save_network(self.net, save_net_label, current_iter)
         self.save_training_state(epoch, current_iter)

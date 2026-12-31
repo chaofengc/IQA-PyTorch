@@ -1,9 +1,16 @@
+"""Generate random split files for the GFIQA dataset."""
+
 import random
 import pickle
 import pandas as pd
 
 
 def get_random_splits(seed=123):
+    """Generate random train/validation/test splits for GFIQA.
+
+    Args:
+        seed (int): Random seed for split generation.
+    """
     random.seed(seed)
 
     meta_info_file = './datasets/meta_info/meta_info_GFIQADataset.csv'

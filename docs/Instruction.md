@@ -13,6 +13,8 @@ When adding a new model, please follow existing implementations and complete all
 	- Add a new entry in `DEFAULT_CONFIGS` with a unique model name.
 	- Define at least `metric_opts` and `metric_mode` (`FR` or `NR`).
 	- Add `lower_better` and `score_range` when applicable.
+	- Review the architecture and variant capabilities in `pyiqa/metric_info.py`. Leave unverified capabilities unknown.
+	- Run `python -m scripts.generate_metric_reference` from the repository root and commit `docs/metric_reference.md`.
 
 3. **Upload weights to Hugging Face**.
 	- Upload model checkpoints to: `https://huggingface.co/chaofengc/IQA-PyTorch-Weights`.
@@ -45,6 +47,8 @@ When adding a new model, please follow existing implementations and complete all
 	- 在 `DEFAULT_CONFIGS` 中新增条目，并使用唯一模型名。
 	- 至少定义 `metric_opts` 与 `metric_mode`（`FR` 或 `NR`）。
 	- 根据需要补充 `lower_better` 与 `score_range`。
+	- 在 `pyiqa/metric_info.py` 检查架构和变体的能力信息，未验证的能力保留为未知。
+	- 在仓库根目录运行 `python -m scripts.generate_metric_reference`，并提交生成的 `docs/metric_reference.md`。
 
 3. **上传权重到 Hugging Face**。
 	- 将模型权重上传到：`https://huggingface.co/chaofengc/IQA-PyTorch-Weights`。
@@ -112,3 +116,14 @@ Please always use git to track your codes. Refer to the [Pro Git book](https://g
 #### Anaconda
 
 Please manage your local coding dependencies with [anaconda](https://www.anaconda.com/).
+
+### Preview the documentation
+
+From the repository root, install the documentation dependencies and build the HTML site.
+
+```bash
+python -m pip install -r docs/requirements.txt
+python -m sphinx -b html docs docs/_build/html
+```
+
+Open `docs/_build/html/index.html`. If you changed metric defaults or capabilities, regenerate the metric reference before building and run `python -m pytest tests/test_metric_info.py`.

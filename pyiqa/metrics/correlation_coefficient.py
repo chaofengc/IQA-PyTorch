@@ -1,3 +1,5 @@
+"""Correlation coefficient metrics for IQA evaluation."""
+
 from scipy import stats
 from scipy.optimize import curve_fit
 import numpy as np
@@ -43,6 +45,17 @@ def fit_curve(x, y, curve_type='logistic_4params'):
 
 @METRIC_REGISTRY.register()
 def calculate_rmse(x, y, fit_scale=None, eps=1e-8):
+    """Calculate root mean squared error between predictions and targets.
+
+    Args:
+        x (numpy.ndarray): Predicted scores.
+        y (numpy.ndarray): Target scores.
+        fit_scale (str, optional): Logistic curve type for score fitting, or None to skip.
+        eps (float): Small constant added for numerical stability. Default: 1e-8.
+
+    Returns:
+        float: Root mean squared error.
+    """
     if fit_scale is not None:
         x = fit_curve(x, y, fit_scale)
     return np.sqrt(np.mean((x - y) ** 2) + eps)
@@ -50,6 +63,16 @@ def calculate_rmse(x, y, fit_scale=None, eps=1e-8):
 
 @METRIC_REGISTRY.register()
 def calculate_plcc(x, y, fit_scale=None):
+    """Calculate Pearson's linear correlation coefficient between predictions and targets.
+
+    Args:
+        x (numpy.ndarray): Predicted scores.
+        y (numpy.ndarray): Target scores.
+        fit_scale (str, optional): Logistic curve type for score fitting, or None to skip.
+
+    Returns:
+        float: Pearson correlation coefficient.
+    """
     if fit_scale is not None:
         x = fit_curve(x, y, fit_scale)
     return stats.pearsonr(x, y)[0]
@@ -57,9 +80,27 @@ def calculate_plcc(x, y, fit_scale=None):
 
 @METRIC_REGISTRY.register()
 def calculate_srcc(x, y):
+    """Calculate Spearman's rank correlation coefficient.
+
+    Args:
+        x (numpy.ndarray): Predicted scores.
+        y (numpy.ndarray): Target scores.
+
+    Returns:
+        float: Spearman rank correlation coefficient.
+    """
     return stats.spearmanr(x, y)[0]
 
 
 @METRIC_REGISTRY.register()
 def calculate_krcc(x, y):
+    """Calculate Kendall's rank correlation coefficient.
+
+    Args:
+        x (numpy.ndarray): Predicted scores.
+        y (numpy.ndarray): Target scores.
+
+    Returns:
+        float: Kendall rank correlation coefficient.
+    """
     return stats.kendalltau(x, y)[0]

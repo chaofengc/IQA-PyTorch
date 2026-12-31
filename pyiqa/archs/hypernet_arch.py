@@ -1,4 +1,4 @@
-r"""HyperNet Metric
+r"""HyperNet metric.
 
 @InProceedings{hyperiqa,
     author = {Su, Shaolin and Yan, Qingsen and Zhu, Yu and Zhang, Cheng and Ge, Xin and Sun, Jinqiu and Zhang, Yanning},

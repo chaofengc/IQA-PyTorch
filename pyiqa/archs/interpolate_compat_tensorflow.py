@@ -1,5 +1,7 @@
-r"""
-This file is taken from: https://github.com/toshas/torch-fidelity/blob/master/torch_fidelity/interpolate_compat_tensorflow.py
+r"""TensorFlow-compatible interpolation helpers.
+
+Adapted from:
+https://github.com/toshas/torch-fidelity/blob/master/torch_fidelity/interpolate_compat_tensorflow.py
 """
 
 import math
@@ -12,7 +14,7 @@ from torch.nn.modules.utils import _ntuple
 def interpolate_bilinear_2d_like_tensorflow1x(
     input, size=None, scale_factor=None, align_corners=None, method='slow'
 ):
-    r"""Down/up samples the input to either the given :attr:`size` or the given :attr:`scale_factor`
+    r"""Resize the input to the given :attr:`size` or :attr:`scale_factor`.
 
     Epsilon-exact bilinear interpolation as it is implemented in TensorFlow 1.x:
     https://github.com/tensorflow/tensorflow/blob/f66daa493e7383052b2b44def2933f61faf196e0/tensorflow/core/kernels/image_resizer_state.h#L41

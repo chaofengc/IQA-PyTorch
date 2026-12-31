@@ -1,3 +1,5 @@
+"""Run training across multiple dataset splits and report aggregate metrics."""
+
 import torch
 import os
 import numpy as np
@@ -8,6 +10,11 @@ from pyiqa.train import train_pipeline
 
 
 def train_nsplits(root_path):
+    """Train once per dataset split and write average and std metrics.
+
+    Args:
+        root_path (str): Project root path used to resolve options and paths.
+    """
     torch.backends.cudnn.benchmark = True
     opt, args = parse_options(root_path, is_train=True)
     n_splits = opt['split_num']

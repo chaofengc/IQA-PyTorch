@@ -1,3 +1,5 @@
+"""Shared pytest fixtures for the test suite."""
+
 import json
 import os
 import subprocess
@@ -11,11 +13,13 @@ from .device_utils import preferred_device
 
 @pytest.fixture(scope='module')
 def device() -> torch.device:
+    """Return the preferred torch device for the test module."""
     return preferred_device()
 
 
 @pytest.fixture(params=['accelerator', 'cpu'])
 def comparison_device(request, device):
+    """Return the device used for accelerator/CPU comparison tests."""
     if request.param == 'cpu':
         return torch.device('cpu')
     if device.type == 'cpu':
@@ -25,6 +29,7 @@ def comparison_device(request, device):
 
 @pytest.fixture(params=[None, 'https://hf-mirror.com'], ids=['default', 'mirror'])
 def check_model_urls(request):
+    """Return a helper that checks default model URLs against an HF endpoint."""
     # Hugging Face reads HF_ENDPOINT at import time.
     env = os.environ.copy()
     endpoint = request.param

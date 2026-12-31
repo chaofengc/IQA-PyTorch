@@ -1,3 +1,5 @@
+"""Benchmark script measuring per-metric inference time and GPU memory."""
+
 import argparse
 import gc
 from pathlib import Path
@@ -32,6 +34,7 @@ def prepare_benchmark_images(file_list, output_dir):
 
 
 def time_benchmark(device, col_name=None):
+    """Time each metric on the sample images and update the results CSV."""
     save_file = './tests/Efficiency_benchmark.csv'
     time_sum = pd.read_csv(save_file, index_col='Method')
 
