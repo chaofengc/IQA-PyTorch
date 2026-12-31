@@ -11,6 +11,25 @@ from pyiqa.archs.musiq_arch import MUSIQ
 from pyiqa.archs.qrealign import qrealign_compat
 
 
+def test_cnniqa_pretrained_flag(monkeypatch):
+    """The training recipe disables weights, while True selects the default."""
+    from pyiqa.archs import cnniqa_arch
+
+    loads = []
+    monkeypatch.setattr(
+        cnniqa_arch,
+        'load_pretrained_network',
+        lambda net, path, *args: loads.append(path),
+    )
+    for pretrained in (False, None):
+        cnniqa_arch.CNNIQA(pretrained=pretrained)
+    assert not loads
+
+    cnniqa_arch.CNNIQA(pretrained=True)
+    cnniqa_arch.CNNIQA(pretrained='koniq10k')
+    assert loads == [cnniqa_arch.default_model_urls['koniq10k']] * 2
+
+
 def test_musiq_ava_loads_local_pretrained_model_path_without_downloading(
     monkeypatch, tmp_path
 ):
