@@ -25,6 +25,17 @@ DIST_IMG_DIR = './ResultsCalibra/dist_dir'
 OFFICIAL_RESULT_FILE = './ResultsCalibra/results_official.csv'
 CALBR_SUMMARY_FILE = './ResultsCalibra/calibration_summary.csv'
 
+# These metrics need different inputs or execution modes for coverage.
+CONSISTENCY_AND_GRADIENT_EXCLUSIONS = (
+    'fid',
+    'fid_dinov2',
+    'sfid',
+    'topiq*-face*',
+    'compare2score',
+    'qalign*',
+    'qrealign*',
+)
+
 
 def metrics_with_official_results():
     """Load the official reference scores as a DataFrame indexed by metric."""
@@ -232,15 +243,13 @@ def _eval_metric(name, device, **kwargs):
     'metric_name',
     pyiqa.list_models(
         exclude_filters=[
+            *CONSISTENCY_AND_GRADIENT_EXCLUSIONS,
             'ahiq',
-            'fid',
             'vsi',
             'clipscore',
-            'topiq_nr-face',
             'tres',
             'tres-koniq',
             'inception_score',
-            'qalign',
             'fgresq_pair',  # structured pair output, not a single score tensor
         ]
     ),
@@ -274,18 +283,17 @@ def test_cpu_gpu_consistency(metric_name, device):
     'metric_name',
     pyiqa.list_models(
         exclude_filters=[
+            *CONSISTENCY_AND_GRADIENT_EXCLUSIONS,
             'pi',
             'nrqm',
             'bliinds2',  # The predictor selects a discrete score by argmin.
             'sseq',  # Integer histograms and quantized image pyramid.
             'diivine',  # Discrete bins and fitted shape lookup.
-            'fid',
             'fgresq_pair',  # pair inference is not exposed as a scalar training loss
             'mad',
             'vsi',
             'clipscore',
             'entropy',
-            'topiq_nr-face',
             'inception_score',
         ]
     ),

@@ -8,7 +8,7 @@ Reference:
 Project page:
         https://github.com/ChrisDud0257/AFINE
 
-This implementation is intended for inference with pretrained checkpoints.
+This implementation uses pretrained checkpoints for scoring.
 """
 
 import torch
@@ -19,9 +19,6 @@ from torchvision.transforms.functional import normalize
 
 from pyiqa.utils.registry import ARCH_REGISTRY
 from pyiqa.utils.download_util import load_file_from_url
-
-from copy import deepcopy
-
 
 from .afineclip_model import load
 import torch.nn.functional as F
@@ -46,13 +43,7 @@ def scale_finalscore(score, yita1 = 100, yita2 = 0, yita3 = -1.9710, yita4 = -2.
         torch.Tensor: Scaled score tensor.
     """
     exp_pow = -1 * (score - yita3) / (math.fabs(yita4) + 1e-10)
-    if exp_pow >=10:
-        scale_score = (yita1 - yita2) * torch.exp(-1 * exp_pow) / (1 + torch.exp(-1 * exp_pow)) + yita2
-    else:
-        scale_score = (yita1 - yita2) / (1 + torch.exp(exp_pow)) + yita2
-
-    # scale_score = (yita1 - yita2) / (1 + math.exp(-1 * (score - yita3) / (np.abs(yita4)))) + yita2
-    return scale_score
+    return (yita1 - yita2) * torch.sigmoid(-exp_pow) + yita2
 
 
 class AFINEQhead(nn.Module):
@@ -275,12 +266,7 @@ class AFINENLM_NR_Fit(nn.Module):
         """
         exp_pow = -1 * (x - self.yita3) / (torch.abs(self.yita4) + 1e-10)
 
-        if exp_pow >=10:
-            d_hat = (self.yita1 - self.yita2) * torch.exp(-1 * exp_pow) / (1 + torch.exp(-1 * exp_pow)) + self.yita2
-        else:
-            d_hat = (self.yita1 - self.yita2) / (1 + torch.exp(exp_pow)) + self.yita2
-
-        return d_hat
+        return (self.yita1 - self.yita2) * torch.sigmoid(-exp_pow) + self.yita2
 
 
 ### Non-linear mapping to generalize NR and FR scores to a fixed limitation
@@ -326,12 +312,7 @@ class AFINENLM_FR_Fit_with_limit(nn.Module):
 
         exp_pow = -1 * (x - yita3_) / (torch.abs(yita4_) + 1e-10)
 
-        if exp_pow >=10:
-            d_hat = (self.yita1 - self.yita2) * torch.exp(-1 * exp_pow) / (1 + torch.exp(-1 * exp_pow)) + self.yita2
-        else:
-            d_hat = (self.yita1 - self.yita2) / (1 + torch.exp(exp_pow)) + self.yita2
-
-        return d_hat
+        return (self.yita1 - self.yita2) * torch.sigmoid(-exp_pow) + self.yita2
 
 
 ### adapter
@@ -485,17 +466,8 @@ class AFINE(nn.Module):
         """
         ### note that, dis must path to the distortion image path, while ref must path to the reference image path, you cannot switch them.
         
-        # preprocess for distortion image and reference image
-        dis = dis.squeeze(0)
-        normalize(dis, self.mean, self.std, inplace=True)
-        dis = dis.unsqueeze(0)
-
-        if ref is None:
-            ref = deepcopy(dis)
-        ref = ref.squeeze(0)
-        normalize(ref, self.mean, self.std, inplace=True)
-        ref = ref.unsqueeze(0)
-
+        dis = normalize(dis, self.mean, self.std)
+        ref = dis if ref is None else normalize(ref, self.mean, self.std)
 
         # The height and width of all the images must be divisible by 32, since we utilize the pretrained CLIP ViT-B-32 model
         assert dis.shape[2] % 32 == 0 and dis.shape[3] % 32 == 0, "The height and width of the input image must be divisible by 32."
@@ -517,29 +489,22 @@ class AFINE(nn.Module):
         # Compute A-FINE scores
         # Please note that, for all terms, including the final A-FINE score, the A-FINE fidelity/naturalness term, lower values indicate better quality
         # To prevent from numerical overflow, we use 'afine_all_scale' value to indicate the final scaled Full-reference score for (dis, ref)
-        with torch.no_grad():
-            cls_dis, feat_dis = self.clip_model.encode_image(dis)
-            cls_ref, feat_ref = self.clip_model.encode_image(ref)
-            natural_dis = self.net_qhead(dis, feat_dis)
-            natural_ref = self.net_qhead(ref, feat_ref)
-            natural_dis_scale = self.net_scale_nr(natural_dis)
-            natural_ref_scale = self.net_scale_nr(natural_ref)
+        _, feat_dis = self.clip_model.encode_image(dis)
+        if self.model_type == 'afine_nr':
+            return self.net_scale_nr(self.net_qhead(dis, feat_dis))
 
-            fidelity_disref = self.net_dhead(dis, ref, feat_dis, feat_ref)
-            fidelity_disref_scale = self.net_scale_fr(fidelity_disref)
+        _, feat_ref = self.clip_model.encode_image(ref)
+        fidelity_disref = self.net_dhead(dis, ref, feat_dis, feat_ref)
+        fidelity_disref_scale = self.net_scale_fr(fidelity_disref)
+        if self.model_type == 'afine_fr':
+            return fidelity_disref_scale
 
-            afine_all = self.adapter(natural_dis_scale, natural_ref_scale, fidelity_disref_scale)
-
-            afine_all_scale = scale_finalscore(score = afine_all)
-
-            if self.model_type == 'afine_nr':
-                return natural_dis_scale
-            elif self.model_type == 'afine_fr':
-                return fidelity_disref_scale
-            elif self.model_type == 'afine_all_scale':
-                return afine_all_scale
-            elif self.model_type == 'afine_all':
-                return afine_all
-            else:
-                raise ValueError("self.model_type must be afine_nr, afine_fr, afine_all or afine_all_scale.")
+        natural_dis_scale = self.net_scale_nr(self.net_qhead(dis, feat_dis))
+        natural_ref_scale = self.net_scale_nr(self.net_qhead(ref, feat_ref))
+        afine_all = self.adapter(natural_dis_scale, natural_ref_scale, fidelity_disref_scale)
+        if self.model_type == 'afine_all_scale':
+            return scale_finalscore(afine_all)
+        if self.model_type == 'afine_all':
+            return afine_all
+        raise ValueError("self.model_type must be afine_nr, afine_fr, afine_all or afine_all_scale.")
 

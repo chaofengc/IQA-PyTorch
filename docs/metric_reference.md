@@ -19,9 +19,9 @@ These 127 configurations use the defaults in PyIQA. Inspect a configuration with
 | `ahiq` | Higher | `~0, ~1` | Yes | Yes | — |  |
 | `ckdn` | Higher | `0, 1` | Yes | Yes | — |  |
 | `cw_ssim` | Higher | `0, 1` | Yes | Yes | — |  |
-| `deepdc` | Lower | `0, 1` | No | Yes | — | Target features are computed without gradients. |
+| `deepdc` | Lower | `0, 1` | Yes | Yes | — | Gradients flow through the distorted image only. |
 | `dists` | Lower | `0, 1` | Yes | Yes | — |  |
-| `dmm` | Higher | `0, ~` | No | Yes | — | Target features are computed without gradients. |
+| `dmm` | Higher | `0, ~` | Yes | Yes | — | Gradients flow through the distorted image. Near-repeated singular directions are pooled. |
 | `dss` | Higher | `-1, 1` | Yes | Yes | 8 |  |
 | `fsim` | Higher | `0, 1` | Yes | Yes | — |  |
 | `gmsd` | Lower | `0, ~1` | Yes | Yes | — |  |

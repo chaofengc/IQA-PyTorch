@@ -18,6 +18,7 @@ import torchvision
 import torch.nn as nn
 from collections import OrderedDict
 import torch.nn.functional as F
+from torch.autograd.function import once_differentiable
 from pyiqa.utils.registry import ARCH_REGISTRY
 
 try:
@@ -173,7 +174,77 @@ class L2Pool2d(torch.nn.Module):
         return kernel.view(1, kernel_size, kernel_size) / kernel.sum()
 
 
-#----------------------- Main Class-----------------------------------
+# Singular directions closer than this relative gap share a subspace.
+_SVD_RTOL = 1e-4
+
+
+def _same_singular_group(values):
+    tolerance = _SVD_RTOL * values[..., :1]
+    gaps = values[..., :-1] - values[..., 1:]
+    groups = F.pad(gaps > tolerance, (1, 0)).cumsum(dim=-1)
+    return groups.unsqueeze(-1) == groups.unsqueeze(-2)
+
+
+def _group_average(same_group, dtype):
+    members = same_group.to(dtype)
+    return members / members.sum(dim=-2, keepdim=True)
+
+
+def _direction_magnitudes(vectors, values):
+    # Within a repeated subspace, the row-wise energy is independent of the
+    # solver's choice of basis. For a singleton, this is abs(vectors).
+    average = _group_average(_same_singular_group(values.detach()), vectors.dtype)
+    energy = vectors.square() @ average
+    zero = energy == 0
+    return energy.masked_fill(zero, 1).sqrt().masked_fill(zero, 0)
+
+
+class _PatchSVD(torch.autograd.Function):
+    """Differentiate left singular subspaces without dividing by internal gaps."""
+
+    @staticmethod
+    def forward(ctx, patches):
+        # Use the QR driver on CUDA for accurate small singular values.
+        driver = 'gesvd' if patches.is_cuda else None
+        left, values, right_h = torch.linalg.svd(
+            patches, full_matrices=False, driver=driver
+        )
+        ctx.save_for_backward(left, values, right_h)
+        return left, values
+
+    @staticmethod
+    @once_differentiable
+    def backward(ctx, grad_left, grad_values):
+        left, values, right_h = ctx.saved_tensors
+        same_group = _same_singular_group(values)
+
+        # Differentiate the eigenvectors of A @ A.T in the singular basis.
+        # Rotations within a group leave its pooled magnitudes unchanged.
+        squared = values.square()
+        gaps = squared.unsqueeze(-2) - squared.unsqueeze(-1)
+        left_grad = (left.mT @ grad_left).masked_fill(same_group, 0)
+        left_grad = left_grad / gaps.masked_fill(same_group, 1)
+        patch_grad = (left_grad + left_grad.mT) * values.unsqueeze(-2)
+
+        # Use the same slope for a repeated singular value and zero slope
+        # in the null space, where the singular-value derivative is ambiguous.
+        average = _group_average(same_group, values.dtype)
+        value_grad = (average @ grad_values.unsqueeze(-1)).squeeze(-1)
+        value_grad = value_grad.masked_fill(values <= _SVD_RTOL * values[..., :1], 0)
+        return left @ (patch_grad + torch.diag_embed(value_grad)) @ right_h
+
+
+def _patch_distance(distorted, reference):
+    """Compare patch spectra, weighting by their left singular directions."""
+    u_dist, s_dist = _PatchSVD.apply(distorted)
+    u_ref, s_ref = _PatchSVD.apply(reference)
+    overlap = (
+        _direction_magnitudes(u_dist, s_dist) * _direction_magnitudes(u_ref, s_ref)
+    ).sum(dim=-1)
+    weight = overlap.std(dim=-1) / (overlap.mean(dim=-1) + 1e-9)
+    return (s_ref - s_dist).square().sum(dim=-1) * weight
+
+
 @ARCH_REGISTRY.register()
 class DMM(nn.Module):
     """DMM full-reference IQA model.
@@ -219,55 +290,35 @@ class DMM(nn.Module):
             torch.Tensor: Per-sample scores when ``as_loss=False``, otherwise a
             scalar loss tensor.
         """
-        # preprocess image
-        Ref = self.prepare_image_adt(Ref)
-        Dist = self.prepare_image_adt(Dist)
-        # main forward
-        Ref_fea = self.features_extractor(Ref)
+        distorted_features = self.features_extractor(self.prepare_image_adt(Dist))
         with torch.no_grad():
-            Dist_fea = self.features_extractor(Dist)
-       
-        dist = 0. 
-        c1 = 1e-6
-        c2 = 1e-6
+            reference_features = self.features_extractor(self.prepare_image_adt(Ref))
 
-        for key in Ref_fea.keys():
-            
-            tdistparam = Dist_fea[key]
-            tprisparam = Ref_fea[key]
-            a, b, c, d = tdistparam.size()
-            k = self.patchsize 
+        score = 0.0
+        eps = 1e-6
+        for key, distorted in distorted_features.items():
+            reference = reference_features[key]
+            patch_score = _patch_distance(
+                self._extract_patches(distorted), self._extract_patches(reference)
+            ).mean(dim=(1, 2))
 
-            distparam = self.unfold(tdistparam).view(a, b, k, k, -1).transpose(2, 4).contiguous()
-            prisparam = self.unfold(tprisparam).view(a, b, k, k, -1).transpose(2, 4).contiguous()
-            pt_num = distparam.shape[2]
+            x_mean = distorted.mean(dim=(2, 3))
+            y_mean = reference.mean(dim=(2, 3))
+            similarity = (2 * x_mean * y_mean + eps) / (
+                x_mean.square() + y_mean.square() + eps
+            )
+            score = score + patch_score * torch.exp(-2 * similarity.mean(dim=1))
 
-            distparam = distparam.view(a*b*pt_num, k, k)
-            prisparam = prisparam.view(a*b*pt_num, k, k)
-            
-            u_r, s_r, v_r = torch.svd(prisparam)
-            u_d, s_d, v_d = torch.svd(distparam)
-
-            s_r = s_r.contiguous().view(a*b,pt_num,k)
-            s_d = s_d.contiguous().view(a*b,pt_num,k)
-            diff_s = ((s_r - s_d)**2)
-
-            u_rd = (torch.abs((u_r.contiguous().view(a,b,pt_num,k,k))*(u_d.contiguous().view(a,b,pt_num,k,k)))).sum(-1)
-            wt = (u_rd.std(-1))/(u_rd.mean(-1)+1e-9)
-
-            diff_s= (((diff_s).view(a,b,pt_num,k).sum(-1))*wt).mean(-1).mean(-1)
-            x_mean = tdistparam.mean([2,3], keepdim=True)
-            y_mean = tprisparam.mean([2,3], keepdim=True)
-            S1 = (2*x_mean*y_mean+c1)/(x_mean**2+y_mean**2+c2)
-            glb = S1.squeeze(-1).squeeze(-1).mean(1)
-            glb = torch.exp(-2.0*glb)
-         
-            dist  = dist+diff_s*glb
-            
         if as_loss:
-            return dist.mean()
-        else:
-            return dist
+            return score.mean()
+        return score
+
+    def _extract_patches(self, features):
+        batch, channels = features.shape[:2]
+        size = self.patchsize
+        # Keep the original DMM patch orientation and group by image/channel.
+        patches = self.unfold(features).reshape(batch, channels, size, size, -1)
+        return patches.transpose(2, 4).contiguous()
 
     def prepare_image_adt(self, tensor_image):
         """Adaptively resize large images for stable patch-based scoring."""

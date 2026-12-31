@@ -186,18 +186,17 @@ class DeepDC(nn.Module):
         Returns:
             torch.Tensor: Quality score tensor with shape ``(N, 1)``.
         """
-        targets, inputs = x, y
-        inputs_fea = self.features_extractor(inputs)
+        distorted_features = self.features_extractor(x)
 
         with torch.no_grad():
-            targets_fea = self.features_extractor(targets)
+            reference_features = self.features_extractor(y)
 
         dc_scores = []
 
-        for _, key in enumerate(inputs_fea.keys()):
-            inputs_dcdm = self._DCDM(inputs_fea[key])
-            targets_dcdm = self._DCDM(targets_fea[key])
-            dc_scores.append(self.Distance_Correlation(inputs_dcdm, targets_dcdm))
+        for key, features in distorted_features.items():
+            distorted_dcdm = self._DCDM(features)
+            reference_dcdm = self._DCDM(reference_features[key])
+            dc_scores.append(self.Distance_Correlation(distorted_dcdm, reference_dcdm))
 
         dc_scores = torch.stack(dc_scores, dim=1)
 
