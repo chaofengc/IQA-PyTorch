@@ -15,6 +15,8 @@ from torch import nn
 
 from torch.hub import get_dir
 
+from .clip_checkpoint import load_clip_checkpoint
+
 
 _MODELS = {
     'RN50': 'https://openaipublic.azureedge.net/clip/models/afeb0e10f9e5a86da6080e35cf09123aca3b358a0c3e3b6c78a7b63bc04b6762/RN50.pt',
@@ -128,24 +130,9 @@ def load(
             f'Model {name} not found; available models = {available_models()}'
         )
 
-    with open(model_path, 'rb') as opened_file:
-        try:
-            # loading JIT archive
-            model = torch.jit.load(
-                opened_file, map_location=device if jit else 'cpu'
-            ).eval()
-            state_dict = None
-        except RuntimeError:
-            # loading saved state dict
-            if jit:
-                warnings.warn(
-                    f'File {model_path} is not a JIT archive. Loading as a state dict instead'
-                )
-                jit = False
-            state_dict = torch.load(opened_file, map_location='cpu')
-
-    if not jit:
-        model = build_model(state_dict or model.state_dict()).to(device)
+    model, state_dict = load_clip_checkpoint(model_path, device, jit)
+    if model is None:
+        model = build_model(state_dict).to(device)
         if str(device) == 'cpu':
             model.float()
         return model
