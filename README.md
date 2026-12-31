@@ -37,6 +37,7 @@ This is a comprehensive image quality assessment (IQA) toolbox built with **pure
 ---
 
 ### :triangular_flag_on_post: Updates/Changelog
+- **Dec, 2026**. Add [ScoreLens](https://arxiv.org/abs/2612.18041) (331.5M after LoRA merging) and ScoreLens-Edge-T (6.17M) for image quality and aesthetics.
 - 🆕**Dec, 2026**. Add lightweight NR metrics `lar_iqa` and `lar_iqa-mlp` proposed in [LAR-IQA (ECCV 2024 AIM Workshop)](https://arxiv.org/abs/2408.17057), a dual-branch MobileNetV3 model with a KAN or MLP head. See the [official repo](https://github.com/nasimjamshidi/LAR-IQA).
 - 🌟**Dec, 2026**. Add 15 traditional IQA metrics, including 12 FR metrics (`iw_ssim`, `iw_psnr`, `haarpsi`, `mdsi`, `srsim`, `vifp`, `uqi`, `psnr_hvs`, `psnr_hvsm`, `dss`, `ms_gmsd`, `ms_gmsdc`) and 3 NR metrics (`sseq`, `bliinds2`, `diivine`). See the [Model Card](docs/ModelCard.md) for details.
 - ✨**Dec, 2026**. Expand calibration to 32 metrics against native MATLAB implementations across nine image pairs. Compared with [earlier PyIQA scores](https://github.com/chaofengc/IQA-PyTorch/blob/b7a2b3d92aa04ebdd7e548fb8c44c839e7913438/ResultsCalibra/calibration_summary.csv) on the same pairs, mean absolute error (MAE) fell by **99.95% for BRISQUE, 99.94% for PIQE, 98.13% for ILNIQE, 97.19% for PI, 77.60% for NIQE, and 38.88% for MAD**. See the [calibration results](ResultsCalibra/ResultsCalibra.md) and [reproduction notes](ResultsCalibra/MatlabReproduceNote.md) for details.
