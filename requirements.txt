@@ -1,5 +1,7 @@
-datasets
+# Transformers requires Accelerate to load quantized Q-Align models.
+accelerate>=1.1.0; sys_platform != 'darwin'
 bitsandbytes; sys_platform != 'darwin'
+datasets
 einops
 ftfy
 huggingface-hub

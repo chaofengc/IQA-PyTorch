@@ -90,7 +90,18 @@ def _parse_args(argv, demo):
     for name in args.metric:
         if name not in DEFAULT_CONFIGS:
             parser.error(f'Unknown metric: {name}')
-        if not args.ref and (_paired(name) or _kind(name) == 'FID'):
+        info = get_metric_info(name)
+        if info['input_type'] == 'image_text':
+            parser.error(
+                f'{name} requires captions. Use the Python API with caption_list.'
+            )
+        if info['input_type'] == 'comparison':
+            parser.error(
+                f'{name} returns multiple values. Use the Python API for pair comparisons.'
+            )
+        if info['supports_batch'] is False and (args.batch_size or 1) > 1:
+            parser.error(f'{name} supports one image at a time. Use --batch-size 1.')
+        if not args.ref and info['input_type'] in ('image_pair', 'folder_pair'):
             parser.error(f'{name} requires --ref')
     return parser, args
 

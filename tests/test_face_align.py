@@ -1,9 +1,13 @@
 """Tests for the built-in RetinaFace face alignment helper."""
 
+from unittest.mock import Mock
+
 import cv2
 import numpy as np
+import pytest
+import torch
 
-from pyiqa.archs import face_align
+from pyiqa.archs import face_align, topiq_arch
 from pyiqa.archs.face_align import FaceAlignmentHelper
 
 
@@ -106,3 +110,44 @@ def test_align_center_face_filters_small_faces(monkeypatch):
         )
         is None
     )
+
+
+def test_topiq_loads_face_detector_only_for_alignment_on_input_device(monkeypatch):
+    """Keep detector weights off unused devices and reuse them across calls."""
+    backbone = torch.nn.Identity()
+    backbone.feature_info = Mock()
+    backbone.feature_info.channels.return_value = [8, 16]
+    monkeypatch.setattr(topiq_arch.timm, 'create_model', Mock(return_value=backbone))
+    detector = Mock()
+    detector.align_center_face.side_effect = lambda image: image
+    factory = Mock(return_value=detector)
+    monkeypatch.setattr(topiq_arch, 'FaceAlignmentHelper', factory)
+
+    model = topiq_arch.CFANet(
+        model_name='topiq_nr_cgfiqa_res50',
+        use_ref=False,
+        pretrained=False,
+        align_crop_face=False,
+        inter_dim=16,
+    )
+    model.forward_cross_attention = Mock(return_value=torch.ones(1, 1))
+    image = torch.rand(1, 3, 32, 32)
+    model(image)
+    factory.assert_not_called()
+
+    model.align_crop_face = True
+    detector.device = image.device
+    with pytest.warns(UserWarning, match='faces will be aligned'):
+        model(image)
+        model(image)
+    factory.assert_called_once_with(
+        face_size=512, model_rootpath=topiq_arch.DEFAULT_CACHE_DIR, device=image.device
+    )
+    assert detector.align_center_face.call_count == 2
+
+    # Simulate a detector cached on a previous device without requiring a GPU.
+    detector.device = torch.device('cuda:1')
+    with pytest.warns(UserWarning, match='faces will be aligned'):
+        model(image)
+    assert factory.call_count == 2
+    assert factory.call_args.kwargs['device'] == image.device

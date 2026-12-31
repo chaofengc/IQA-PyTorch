@@ -38,6 +38,9 @@ jobs:
         run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e '.[dev]'
+      - name: Check quantized model dependencies
+        run: |
+          python -c "from transformers.utils import is_accelerate_available; assert is_accelerate_available()"
       - run: make lint test_fast
       - name: Pretrained inference and gradients
         if: github.event_name == 'schedule' || inputs.suite == 'integration'

@@ -51,7 +51,10 @@ def weight_reduce_loss(loss, weight=None, reduction='mean'):
     weight = weight.expand_as(loss)
     weighted = loss * weight
     if reduction == 'mean':
-        return weighted.sum() / weight.sum()
+        # Mask both operands before division so backward never sees a zero divisor.
+        total = weight.sum()
+        empty = total == 0
+        return weighted.sum().masked_fill(empty, 0) / total.masked_fill(empty, 1)
     return reduce_loss(weighted, reduction)
 
 

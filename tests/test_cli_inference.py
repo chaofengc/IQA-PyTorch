@@ -134,3 +134,25 @@ def test_nonfinite_scores_remain_visible(inputs, tmp_path, monkeypatch):
     result = json.loads(path.read_text())
     assert result['summary']['entropy'] is None
     assert all(r['scores']['entropy'] is None for r in result['images'])
+
+
+@pytest.mark.parametrize(
+    'args, hint',
+    [
+        (['clipscore'], 'caption_list'),
+        (['fgresq_pair'], 'Python API'),
+        (['topiq_nr-face', '--batch-size', '2'], '--batch-size 1'),
+        (['qalign', '--batch_size', '4'], '--batch-size 1'),
+    ],
+)
+def test_unsupported_capabilities_fail_before_loading(
+    inputs, args, hint, monkeypatch, capsys
+):
+    """Validate all requested metrics before loading even the first one."""
+    factory = Mock(side_effect=AssertionError('Unexpected model construction'))
+    monkeypatch.setattr(pyiqa_cmd, 'create_metric', factory)
+    with pytest.raises(SystemExit, match='2'):
+        pyiqa_cmd.main(['fid', 'psnr', *args, *inputs])
+    message = capsys.readouterr().err
+    assert args[0] in message and hint in message
+    factory.assert_not_called()

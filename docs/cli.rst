@@ -29,8 +29,9 @@ reference when mixed with full-reference metrics.
 * **Collection metrics** such as ``fid``, ``sfid`` and ``fid_dinov2`` compare
   distributions. The folders can have different counts unless you also request
   a paired metric. Use ``pyiqa inception_score -t generated/`` for one folder.
-* **Special inputs** such as captions require the :doc:`Python API <examples>`.
-  See the :doc:`metric_reference` for each metric's input type.
+* **Special inputs and outputs** require the :doc:`Python API <examples>`.
+  Use ``caption_list`` for ``clipscore`` and call ``fgresq_pair`` directly
+  to get both quality scores, the rank and its probability.
 
 Try the bundled images
 ----------------------
@@ -76,7 +77,10 @@ By default, image metrics share decoded inputs. If models exhaust device
 memory, ``--sequential`` loads one at a time and reads the images again for
 each metric. Use ``--device cpu`` to run on CPU.
 
-Increase ``--batch-size`` from 1 for metrics with batch support. Within
+Increase ``--batch-size`` from 1 for metrics with batch support. If any
+selected metric requires a single image, the CLI rejects larger batches
+before loading models. Check ``pyiqa --info METRIC`` or the
+:doc:`metric_reference` for batch support and input types. Within
 each batch, the loader groups matching shapes without resizing or padding
 and restores sorted path order. Mixed sizes can reduce the effective batch
 size. Use ``--num-workers`` to decode in worker processes. The default of

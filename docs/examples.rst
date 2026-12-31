@@ -102,7 +102,8 @@ score for a similarity such as SSIM.
 A scalar ``loss_weight`` scales the reduced score and its gradients. For
 scores shaped ``(N,)`` or ``(N, 1)``, supply a tensor of N weights on the
 same device as the scores. The weighted mean divides the sum of weighted
-scores by the sum of weights. Set ``loss_reduction='none'`` to retain
+scores by the sum of weights. A zero total weight produces zero loss
+and zero score gradients. Set ``loss_reduction='none'`` to retain
 individual weighted scores.
 
 Load custom weights

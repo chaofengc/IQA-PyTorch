@@ -537,11 +537,7 @@ class CFANet(nn.Module):
         self.eps = 1e-8
         self.crops = num_crop
 
-        if 'gfiqa' in model_name:
-            self.face_helper = FaceAlignmentHelper(
-                face_size=512,
-                model_rootpath=DEFAULT_CACHE_DIR,
-            )
+        self.face_helper = None
 
     def _init_linear(self, m):
         """Perform the internal init linear operation used by cfanet.
@@ -721,20 +717,17 @@ class CFANet(nn.Module):
         return out_score
 
     def preprocess_face(self, x):
-        """Perform the preprocess face operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Align a single RGB image using a detector cached on the input device."""
         warnings.warn(
             'The faces will be aligned, cropped and resized to 512x512 with built-in face alignment. Currently, this metric does not support batch size > 1 and gradient backpropagation.',
             UserWarning,
         )
         device = x.device
         assert x.shape[0] == 1, f'Only support batch size 1, but got {x.shape[0]}'
+        if self.face_helper is None or self.face_helper.device != device:
+            self.face_helper = FaceAlignmentHelper(
+                face_size=512, model_rootpath=DEFAULT_CACHE_DIR, device=device
+            )
         input_img = x[0].permute(1, 2, 0).cpu().numpy() * 255
         input_img = input_img[..., ::-1]
         aligned_face = self.face_helper.align_center_face(input_img)

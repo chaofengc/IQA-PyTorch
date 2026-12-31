@@ -60,3 +60,25 @@ def test_weighted_column_and_channel_means():
     assert weight_reduce_loss(scores.expand(2, 3), weights[:, None]) == 5
     with pytest.raises(ValueError, match='Weight shape'):
         weight_reduce_loss(scores, torch.ones(3))
+
+
+def test_fully_masked_batch_has_zero_loss_and_gradients():
+    """An empty mask must be safe for both the forward and backward pass."""
+    target = torch.tensor([0.25, 0.5]).view(2, 1, 1, 1).requires_grad_()
+    metric = pyiqa.create_metric(
+        'psnr', device='cpu', as_loss=True, loss_weight=torch.zeros(2)
+    )
+    loss = metric(target, torch.zeros_like(target))
+    loss.backward()
+    assert loss.item() == 0
+    torch.testing.assert_close(target.grad, torch.zeros_like(target))
+
+
+def test_small_nonzero_weight_sum_is_not_clamped():
+    from pyiqa.losses.loss_util import weight_reduce_loss
+
+    scores = torch.tensor([2.0, 6.0], requires_grad=True)
+    loss = weight_reduce_loss(scores, torch.tensor([0.0, 1e-12]))
+    loss.backward()
+    torch.testing.assert_close(loss, torch.tensor(6.0))
+    torch.testing.assert_close(scores.grad, torch.tensor([0.0, 1.0]))
