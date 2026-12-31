@@ -256,13 +256,13 @@ def im2col(x, kernel, mode='sliding'):
     r"""Rearrange image patches into columns, like MATLAB's ``im2col``.
 
     Args:
-        x (Tensor): shape (b, c, h, w)
-        kernel (int): kernel size
-        mode (string):
-            - sliding (default): rearranges sliding image neighborhoods of kernel size into columns with no zero-padding
-            - distinct: rearranges discrete image blocks of kernel size into columns, zero pad right and bottom if necessary
-    Return:
-        flatten patch (Tensor): (b, h * w / kernel **2, kernel * kernel)
+        x: Image batch shaped ``(B, C, H, W)``.
+        kernel: Patch size as an integer or a height and width pair.
+        mode: ``sliding`` uses stride one without padding. ``distinct`` uses
+            non-overlapping blocks and zero-pads the right and bottom edges.
+
+    Returns:
+        Flattened patches shaped ``(B, patch_count, C * patch_height * patch_width)``.
     """
     b, c, h, w = x.shape
     kernel = to_2tuple(kernel)

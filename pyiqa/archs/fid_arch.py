@@ -42,60 +42,32 @@ default_model_urls = {
 
 
 class ResizeDataset(torch.utils.data.Dataset):
-    """Dataset that enables parallelizing the resize operation across CPU cores.
+    """Load RGB images for batched feature extraction.
 
-    Args:
-        files (list): List of all files in the folder.
-        mode (str): Resize mode, either ``'clean'`` to use PIL resize before
-            calculating features or ``'legacy_pytorch'`` to resize before the
-            PyTorch model.
-        size (tuple): Target spatial size of resized images.
+    The ``clean`` mode resizes each channel with Pillow bicubic interpolation.
+    The ``legacy_tensorflow`` and ``legacy_pytorch`` modes use their respective
+    bilinear interpolation conventions.
     """
 
     def __init__(self, files, mode, size=(299, 299)):
-        """Initialize the resize dataset and configure its layers, parameters, and optional pretrained state.
-
-        Args:
-            files: Sequence of image file paths or dataset entries.
-            mode: Image loading or resizing mode.
-            size: Target spatial size.
-        """
+        """Store image paths, resize mode and output dimensions for worker processes."""
         self.files = files
         self.size = size
         self.mode = mode
 
     def __len__(self):
-        """Return the number of items in the dataset.
-
-        Returns:
-            Number of stored dataset items.
-        """
+        """Return the number of image paths."""
         return len(self.files)
 
     def __getitem__(self, i):
-        """Load and resize the indexed image for FID feature extraction.
-
-        Args:
-            i: Dataset index.
-
-
-        Returns:
-            Resized image sample and any dataset metadata returned by the wrapper.
-        """
+        """Return a resized float32 RGB tensor in ``[0, 255]`` with channels first."""
         path = str(self.files[i])
         img_pil = Image.open(path).convert('RGB')
 
         if self.mode == 'clean':
 
             def resize_single_channel(x_np):
-                """Resize the supplied image or feature tensor to the requested spatial dimensions.
-
-                Args:
-                    x_np: Input image or feature array represented as a NumPy array.
-
-                Returns:
-                    Computed result; type and shape follow the supplied inputs and model configuration.
-                """
+                """Bicubically resize one channel in floating point and clip overshoot."""
                 img = Image.fromarray(x_np.astype(np.float32), mode='F')
                 img = img.resize(self.size, resample=Image.BICUBIC)
                 return np.asarray(img).clip(0, 255).reshape(*self.size, 1)

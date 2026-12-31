@@ -29,15 +29,13 @@ from .constants import OPENAI_CLIP_MEAN, OPENAI_CLIP_STD
 
 
 def dist_to_mos(dist_score: torch.Tensor) -> torch.Tensor:
-    """Convert distribution prediction to MOS score.
-
-    For datasets with detailed score labels, such as AVA.
+    """Compute the mean opinion score from probabilities for ratings 1 through C.
 
     Args:
-        dist_score (torch.Tensor): (*, C), C is the class number.
+        dist_score (torch.Tensor): Rating probabilities shaped ``(..., C)``.
 
     Returns:
-        torch.Tensor: (*, 1) MOS score.
+        torch.Tensor: Expected ratings shaped ``(..., 1)``.
     """
     num_classes = dist_score.shape[-1]
     mos_score = dist_score * torch.arange(1, num_classes + 1).to(dist_score)

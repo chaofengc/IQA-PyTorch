@@ -354,13 +354,12 @@ class MplugOwlVisionEncoderLayer(nn.Module):
         """Run one vision transformer encoder layer over the hidden states.
 
         Args:
-        hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
-        attention_mask (`torch.FloatTensor`): attention mask of size
-            `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
-            `(config.encoder_attention_heads,)`.
-        output_attentions (`bool`, *optional*):
-            Whether or not to return the attentions tensors of all attention layers. See `attentions` under
-            returned tensors for more detail.
+            hidden_states: Vision tokens shaped ``(batch, sequence, hidden_size)``.
+            attention_mask: Optional multiplicative mask broadcast over attention probabilities.
+            output_attentions: Include attention weights in the result.
+
+        Returns:
+            Tuple containing updated tokens and, if requested, attention weights.
         """
         residual = hidden_states
 
@@ -420,23 +419,15 @@ class MplugOwlVisionEncoder(nn.Module):
         r"""Run the stacked vision encoder layers on embedded inputs.
 
         Args:
-        inputs_embeds (`torch.FloatTensor` of shape `(batch_size, sequence_length, hidden_size)`):
-            Embedded representation of the inputs. Should be float, not int tokens.
-        attention_mask (`torch.Tensor` of shape `(batch_size, sequence_length)`, *optional*):
-            Mask to avoid performing attention on padding token indices. Mask values selected in `[0, 1]`:
+            inputs_embeds: Embedded vision tokens shaped ``(batch, sequence, hidden_size)``.
+            attention_mask: Optional multiplicative mask passed to each layer.
+            output_attentions: Collect attention weights from every layer.
+            output_hidden_states: Include input embeddings and intermediate layer outputs.
+            return_dict: Return a Transformers ``BaseModelOutput`` when enabled.
 
-            - 1 for tokens that are **not masked**,
-            - 0 for tokens that are **masked**.
-
-            [What are attention masks?](../glossary#attention-mask)
-        output_attentions (`bool`, *optional*):
-            Whether or not to return the attentions tensors of all attention layers. See `attentions` under
-            returned tensors for more detail.
-        output_hidden_states (`bool`, *optional*):
-            Whether or not to return the hidden states of all layers. See `hidden_states` under returned tensors
-            for more detail.
-        return_dict (`bool`, *optional*):
-            Whether or not to return a [`~utils.ModelOutput`] instead of a plain tuple.
+        Returns:
+            Final hidden states and any requested intermediate outputs, as a
+            ``BaseModelOutput`` or tuple.
         """
         output_attentions = output_attentions if output_attentions is not None else self.config.output_attentions
         output_hidden_states = (

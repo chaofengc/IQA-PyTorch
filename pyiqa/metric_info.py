@@ -129,13 +129,28 @@ _NOTES = {
 }
 
 
+def resolve_input_type(architecture, metric_mode):
+    """Return the input type for an architecture and its configured mode.
+
+    A metric alias can have any name. The architecture determines whether
+    inputs are folders, captioned images or a pair for comparison. Other
+    networks use the usual full-reference or no-reference image interface.
+    """
+    if architecture in _INPUT_TYPES:
+        return _INPUT_TYPES[architecture]
+    if metric_mode == 'FR':
+        return 'comparison' if architecture == 'FGResQ' else 'image_pair'
+    if metric_mode == 'NR':
+        return 'image'
+    raise ValueError(f'Unsupported metric mode: {metric_mode}')
+
+
 def metric_capabilities(name):
     """Resolve architecture defaults and exceptions for individual variants."""
     config = DEFAULT_CONFIGS[name]
     opts = config['metric_opts']
     arch = opts['type']
-    paired = config['metric_mode'] == 'FR'
-    input_type = _INPUT_TYPES.get(arch, 'image_pair' if paired else 'image')
+    input_type = resolve_input_type(arch, config['metric_mode'])
     note = _NOTES.get(arch, '')
     batch = gradients = None
     if arch in _BATCHED_WITH_GRADIENTS or arch in _BATCHED_WITHOUT_GRADIENTS:
@@ -151,8 +166,7 @@ def metric_capabilities(name):
     if arch == 'CFANet' and 'gfiqa' in opts.get('model_name', ''):
         batch = gradients = False
         note = 'Default face alignment requires one image and disables gradients.'
-    elif name == 'fgresq_pair':
-        input_type = 'comparison'
+    elif input_type == 'comparison':
         gradients = False
         note = 'Returns two quality scores, a discrete rank and its probability.'
     elif name == 'ms_gmsdc':

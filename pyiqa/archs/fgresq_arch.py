@@ -89,9 +89,6 @@ class FGResQ(nn.Module):
             the degradation branch weights.
         input_size (int): Final center crop size.
         resize_size (int): Resize size before center crop.
-        The network returns a single quality score when only ``x0`` is given,
-        and returns ``quality0``, ``quality1``, ``rank``, and ``rank_prob``
-        when both ``x0`` and ``x1`` are provided.
         default_mean (tuple[float, float, float]): Input normalization mean.
         default_std (tuple[float, float, float]): Input normalization std.
         score_scale (float): Scale factor used before the sigmoid output head.
@@ -111,21 +108,7 @@ class FGResQ(nn.Module):
         default_std=OPENAI_CLIP_STD,
         score_scale=0.3,
     ):
-        """Initialize the fgres q and configure its layers, parameters, and optional pretrained state.
-
-        Args:
-            clip_model: CLIP model instance used to encode image or text features.
-            task_clip_model: Task-specific CLIP model or checkpoint configuration.
-            clip_freeze: Whether to freeze the CLIP backbone parameters during training.
-            pretrained: Whether to initialize or load pretrained weights.
-            pretrained_model_path: Optional local checkpoint path; ``None`` selects the implementation default.
-            degradation_model_path: Optional path to degradation-estimation model weights.
-            input_size: Model input resolution or spatial size.
-            resize_size: Resolution used by preprocessing resize operation.
-            default_mean: Per-channel input normalization means.
-            default_std: Per-channel input normalization standard deviations.
-            score_scale: Multiplicative scale applied to the predicted quality score.
-        """
+        """Build both CLIP branches and the quality and comparison heads."""
         super().__init__()
 
         self.input_size = input_size
@@ -207,15 +190,7 @@ class FGResQ(nn.Module):
 
     @staticmethod
     def _summarize_keys(keys, max_items=8):
-        """Format checkpoint key names for a bounded diagnostic message.
-
-        Args:
-            keys: Checkpoint parameter names to summarize or filter.
-            max_items: Maximum number of names to include in the summary.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """List up to ``max_items`` checkpoint keys and include the count when truncated."""
         if not keys:
             return '[]'
         keys = list(keys)
@@ -242,14 +217,7 @@ class FGResQ(nn.Module):
 
     @staticmethod
     def _filter_expected_missing_keys(missing):
-        """Filter checkpoint omissions expected for this model configuration.
-
-        Args:
-            missing: Checkpoint keys absent from the model state.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Exclude the locally initialized normalization buffers from missing keys."""
         expected_missing = {'default_mean', 'default_std'}
         return [key for key in missing if key not in expected_missing]
 
@@ -408,14 +376,11 @@ class FGResQ(nn.Module):
         return quality0, quality1, rank, rank_prob
 
     def forward(self, x0, x1=None):
-        """Forward pass for FGResQ.
+        """Score one image batch or compare two batches.
 
-        Args:
-            x0 (torch.Tensor): First input tensor.
-            x1 (torch.Tensor | None): Optional second input tensor.
-
-        Returns:
-            torch.Tensor | tuple: Output depends on whether ``x1`` is given.
+        With only ``x0``, return its quality scores. Supplying ``x1`` also
+        returns the second set of scores, predicted ranks and probabilities
+        for those ranks, in that order.
         """
         x0 = self.preprocess(x0)
 

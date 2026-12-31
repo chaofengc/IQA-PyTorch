@@ -42,9 +42,16 @@ def _group_shapes(samples):
     return batches
 
 
-def evaluate_images(metrics, targets, refs, batch_size, num_workers):
-    """Return one ordered list of scalar scores per image metric."""
-    if not any(model.metric_mode == 'FR' for model in metrics.values()):
+def evaluate_images(metrics, targets, refs, batch_size, num_workers, *, paired=None):
+    """Return scalar scores in target path order for each image metric.
+
+    ``paired`` identifies metrics requiring reference images. The CLI resolves
+    this once for the entire run. Standalone callers can supply FR/NR models
+    directly. Sequential groups without paired metrics skip reference decoding.
+    """
+    if paired is None:
+        paired = {name for name, model in metrics.items() if model.metric_mode == 'FR'}
+    if paired.isdisjoint(metrics):
         refs = None
     loader = DataLoader(
         _Images(targets, refs),
@@ -58,11 +65,7 @@ def evaluate_images(metrics, targets, refs, batch_size, num_workers):
         for groups in loader:
             for indices, target, ref in groups:
                 for name, model in metrics.items():
-                    result = (
-                        model(target, ref)
-                        if model.metric_mode == 'FR'
-                        else model(target)
-                    )
+                    result = model(target, ref) if name in paired else model(target)
                     if not torch.is_tensor(result) or result.numel() != len(indices):
                         raise ValueError(
                             f'{name} must return one scalar per image. '

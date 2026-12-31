@@ -87,31 +87,30 @@ def _parse_args(argv, demo):
     if demo and args.save_file and (args.output or len(args.metric) != 1):
         parser.error('Use --save_file with a single metric and without --output')
     args.metric = list(dict.fromkeys(args.metric))
+    args.paired = set()
+    args.distributions = {}
     for name in args.metric:
         if name not in DEFAULT_CONFIGS:
             parser.error(f'Unknown metric: {name}')
         info = get_metric_info(name)
-        if info['input_type'] == 'image_text':
+        input_type = info['input_type']
+        if input_type == 'image_text':
             parser.error(
                 f'{name} requires captions. Use the Python API with caption_list.'
             )
-        if info['input_type'] == 'comparison':
+        if input_type == 'comparison':
             parser.error(
                 f'{name} returns multiple values. Use the Python API for pair comparisons.'
             )
         if info['supports_batch'] is False and (args.batch_size or 1) > 1:
             parser.error(f'{name} supports one image at a time. Use --batch-size 1.')
-        if not args.ref and info['input_type'] in ('image_pair', 'folder_pair'):
+        if input_type == 'image_pair':
+            args.paired.add(name)
+        elif input_type in ('folder', 'folder_pair'):
+            args.distributions[name] = input_type
+        if not args.ref and input_type in ('image_pair', 'folder_pair'):
             parser.error(f'{name} requires --ref')
     return parser, args
-
-
-def _kind(name):
-    return DEFAULT_CONFIGS[name]['metric_opts']['type']
-
-
-def _paired(name):
-    return DEFAULT_CONFIGS[name]['metric_mode'] == 'FR'
 
 
 def _distribution_score(name, args):
@@ -120,21 +119,19 @@ def _distribution_score(name, args):
     for key in ('batch_size', 'num_workers'):
         if getattr(args, key) is not None:
             options[key] = getattr(args, key)
-    if _kind(name) == 'FID':
+    if args.distributions[name] == 'folder_pair':
         return float(model(args.target, args.ref, mode=args.fid_mode, **options))
     result = model(args.target, splits=args.isc_splits, **options)
     return {key: float(value) for key, value in result.items()}
 
 
 def _evaluate(args):
-    names = [n for n in args.metric if _kind(n) not in ('FID', 'InceptionScore')]
+    names = [n for n in args.metric if n not in args.distributions]
     targets, refs = [], None
     if names:
-        targets, refs = image_paths(
-            args.target, args.ref if any(map(_paired, names)) else None
-        )
+        targets, refs = image_paths(args.target, args.ref if args.paired else None)
 
-    summary = {n: _distribution_score(n, args) for n in args.metric if n not in names}
+    summary = {n: _distribution_score(n, args) for n in args.distributions}
     scores = {}
     if names:
         groups = [[n] for n in names] if args.sequential else [names]
@@ -142,7 +139,12 @@ def _evaluate(args):
             models = {n: create_metric(n, device=args.device) for n in group}
             scores.update(
                 evaluate_images(
-                    models, targets, refs, args.batch_size or 1, args.num_workers or 0
+                    models,
+                    targets,
+                    refs,
+                    args.batch_size or 1,
+                    args.num_workers or 0,
+                    paired=args.paired,
                 )
             )
             del models
@@ -154,7 +156,7 @@ def _number(value):
     return value if math.isfinite(value) else None
 
 
-def _save(path, targets, refs, scores, summary):
+def _save(path, targets, refs, scores, summary, paired):
     with path.open('w', encoding='utf-8', newline='') as file:
         if path.suffix.lower() == '.json':
             images = [
@@ -186,7 +188,7 @@ def _save(path, targets, refs, scores, summary):
                     [
                         name,
                         targets[i],
-                        refs[i] if _paired(name) else '',
+                        refs[i] if name in paired else '',
                         'image',
                         _number(value),
                     ]
@@ -219,7 +221,7 @@ def main(argv=None, *, demo=False):
     try:
         targets, refs, scores, summary = _evaluate(args)
         if args.output:
-            _save(args.output, targets, refs, scores, summary)
+            _save(args.output, targets, refs, scores, summary, args.paired)
         if demo and args.save_file:
             with args.save_file.open('w', newline='', encoding='utf-8') as file:
                 writer = csv.writer(file)
@@ -247,7 +249,7 @@ def main(argv=None, *, demo=False):
         details = {}
         if args.verbose or demo:
             for i, target in enumerate(targets):
-                label = f'{target} | {refs[i]}' if _paired(name) else target
+                label = f'{target} | {refs[i]}' if name in args.paired else target
                 details[label] = values[i]
         results[name] = {**details, 'mean': summary[name]}
     pprint(results)

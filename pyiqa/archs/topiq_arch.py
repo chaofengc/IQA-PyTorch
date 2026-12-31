@@ -540,34 +540,19 @@ class CFANet(nn.Module):
         self.face_helper = None
 
     def _init_linear(self, m):
-        """Perform the internal init linear operation used by cfanet.
-
-        Args:
-            m: Module whose parameters or initialization are being handled.
-        """
+        """Apply Kaiming initialization and zero the biases of all linear layers."""
         for module in m.modules():
             if isinstance(module, nn.Linear):
                 nn.init.kaiming_normal_(module.weight.data)
                 nn.init.constant_(module.bias.data, 0)
 
     def preprocess(self, x):
-        """Perform the preprocess operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Normalize each RGB channel with the semantic backbone’s mean and standard deviation."""
         x = (x - self.default_mean.to(x)) / self.default_std.to(x)
         return x
 
     def fix_bn(self, model):
-        """Perform the fix bn operation for cfanet.
-
-        Args:
-            model: Model instance whose parameters or attributes are used by this helper.
-        """
+        """Freeze BatchNorm2d parameters and use the stored running statistics."""
         for m in model.modules():
             if isinstance(m, nn.BatchNorm2d):
                 for p in m.parameters():
@@ -575,15 +560,7 @@ class CFANet(nn.Module):
                 m.eval()
 
     def get_swin_feature(self, model, x):
-        """Return the swin feature value derived from the supplied configuration or input.
-
-        Args:
-            model: Model instance whose parameters or attributes are used by this helper.
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Reshape Swin stage tokens into a list of channel-first feature maps."""
         b, c, h, w = x.shape
         x = model.patch_embed(x)
         if model.absolute_pos_embed is not None:
@@ -603,28 +580,20 @@ class CFANet(nn.Module):
         return feat_list
 
     def dist_func(self, x, y, eps=1e-12):
-        """Perform the dist func operation for cfanet.
-
-        Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-            y: Reference-image tensor or target quality value, depending on whether the metric is full-reference or regression-based.
-            eps: Small positive constant used to avoid division by zero.
-
-        Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
-        """
+        """Compute a smooth elementwise absolute difference between feature maps."""
         return torch.sqrt((x - y) ** 2 + eps)
 
     def forward_cross_attention(self, x, y=None):
         # resize image when testing
-        """Compute cross-attention between the distorted and reference feature sequences.
+        """Predict quality from coarse-to-fine semantic features.
 
         Args:
-            x: Input tensor or activation; image entry points generally use ``(B, C, H, W)`` layout, while internal layers may use other layouts.
-            y: Reference-image tensor or target quality value, depending on whether the metric is full-reference or regression-based.
+            x: Target RGB batch with shape ``(N, 3, H, W)``.
+            y: Corresponding reference batch when ``use_ref`` is enabled.
 
         Returns:
-            Computed result; type and shape follow the supplied inputs and model configuration.
+            Tensor of shape ``(N, num_class)`` containing a score or a rating
+            distribution for each image, before averaging across crops.
         """
         if not self.training:
             if 'swin' in self.semantic_model_name:

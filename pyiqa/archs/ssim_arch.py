@@ -7,13 +7,13 @@ Created by:
 
 Modified by: Jiadi Mo (https://github.com/JiadiMo)
 
-Refer to:
-    - Official SSIM matlab code from https://www.cns.nyu.edu/~lcv/ssim/;
-    - PIQ from https://github.com/photosynthesis-team/piq;
-    - BasicSR from https://github.com/xinntao/BasicSR/blob/master/basicsr/metrics/psnr_ssim.py;
-    - Official MS-SSIM matlab code from https://ece.uwaterloo.ca/~z70wang/research/iwssim/msssim.zip;
-    - Official CW-SSIM matlab code from
-    https://www.mathworks.com/matlabcentral/mlc-downloads/downloads/submissions/43017/versions/1/download/zip;
+References
+
+- Official SSIM MATLAB code from https://www.cns.nyu.edu/~lcv/ssim/
+- PIQ from https://github.com/photosynthesis-team/piq
+- BasicSR from https://github.com/xinntao/BasicSR/blob/master/basicsr/metrics/psnr_ssim.py
+- Official MS-SSIM MATLAB code from https://ece.uwaterloo.ca/~z70wang/research/iwssim/msssim.zip
+- Official CW-SSIM MATLAB code from https://www.mathworks.com/matlabcentral/mlc-downloads/downloads/submissions/43017/versions/1/download/zip
 
 """
 
