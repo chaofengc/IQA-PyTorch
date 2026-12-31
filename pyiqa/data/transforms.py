@@ -151,10 +151,10 @@ class PairedRandomErasing(tf.RandomErasing):
         """Randomly erase the same region from paired images.
 
         Args:
-            imgs: Image or list of images to erase from.
+            imgs: Image tensor or list of image tensors to erase from.
 
         Returns:
-            list | PIL.Image | None: Erased image(s).
+            list[torch.Tensor] | torch.Tensor: Erased image(s).
         """
         if _is_pair(imgs):
             if torch.rand(1) < self.p:
@@ -180,8 +180,8 @@ class PairedRandomErasing(tf.RandomErasing):
                 for i in range(len(imgs)):
                     imgs[i] = F.erase(imgs[i], x, y, h, w, v, self.inplace)
             return imgs
-        elif isinstance(imgs, Image.Image):
-            return super().forward(imgs)
+        # random erasing works on tensors, not on PIL images
+        return super().forward(imgs)
 
 
 class PairedRandomHorizontalFlip(tf.RandomHorizontalFlip):
