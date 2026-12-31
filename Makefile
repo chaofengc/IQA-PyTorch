@@ -29,6 +29,7 @@ test_fast:
 # Keep the nightly download and memory requirements bounded on CPU runners.
 test_integration:
 	python -m pytest -q \
+		tests/test_face_align_parity.py \
 		'tests/test_metric_general.py::test_forward[lpips]' \
 		'tests/test_metric_general.py::test_forward[musiq]' \
 		'tests/test_metric_general.py::test_forward[niqe]' \

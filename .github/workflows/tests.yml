@@ -34,13 +34,17 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             pyproject.toml
-      - name: Install CPU PyTorch and development dependencies
+      - name: Install and check the default wheel before adding development tools
+        env:
+          HF_HUB_OFFLINE: '1'
         run: |
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -e '.[dev]'
-      - name: Check quantized model dependencies
-        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install "$RUNNER_TEMP"/wheels/pyiqa-*.whl
+          python -m pip check
           python -c "from transformers.utils import is_accelerate_available; assert is_accelerate_available()"
+          python -I scripts/check_wheel.py
+      - run: python -m pip install -e '.[dev]'
       - run: make lint test_fast
       - name: Pretrained inference and gradients
         if: github.event_name == 'schedule' || inputs.suite == 'integration'

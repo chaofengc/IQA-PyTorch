@@ -111,3 +111,71 @@ def test_generated_metric_reference():
     assert OUTPUT.read_text(encoding='utf-8') == reference, (
         'Run python -m scripts.generate_metric_reference and commit the result'
     )
+
+
+@pytest.mark.parametrize(
+    'name,minimum',
+    [
+        ('psnry', 1),
+        ('ssimc', 11),
+        ('vifp', 41),
+        ('uqi', 8),
+        ('dss', 8),
+        ('srsim', 16),
+        ('iw_ssim', 176),
+        ('iw_psnr', 176),
+        ('psnr_hvs', 8),
+        ('psnr_hvsm', 8),
+        ('ms_gmsd', 8),
+        ('ms_gmsdc', 8),
+        ('haarpsi', None),
+        ('fsim', None),
+        ('gmsd', None),
+        ('mdsi', None),
+        ('vsi', None),
+        ('mad', None),
+        ('vif', None),
+        ('nlpd', None),
+        ('cw_ssim', None),
+    ],
+)
+def test_rgb_batch_scores_and_input_gradients(name, minimum):
+    """Check real CPU scores at documented bounds and compare each item alone."""
+    info = pyiqa.get_metric_info(name)
+    assert info['input_type'] == 'image_pair'
+    assert info['supports_batch'] and info['differentiable']
+    if minimum is not None:
+        assert info['min_size'] == minimum
+    side = minimum or 192
+    rng = torch.Generator().manual_seed(0)
+    x = torch.rand(2, 3, side, side, generator=rng, requires_grad=True)
+    # Keep the pair correlated so clamped similarities such as IW-SSIM
+    # operate away from their flat region for unrelated images.
+    ref = 0.7 * x.detach() + 0.3 * torch.rand(x.shape, generator=rng)
+    metric = pyiqa.create_metric(
+        name, device='cpu', as_loss=True, loss_reduction='none'
+    )
+    scores = metric(x, ref).reshape(-1)
+    assert scores.shape == (2,)
+    assert torch.isfinite(scores).all()
+    (grad,) = torch.autograd.grad(scores.sum(), x)
+    assert torch.isfinite(grad).all()
+    assert (grad.abs().flatten(1).sum(1) > 0).all()
+    singles = torch.cat(
+        [metric(a[None], b[None]).reshape(-1) for a, b in zip(x.detach(), ref)]
+    )
+    torch.testing.assert_close(scores, singles, rtol=1e-4, atol=1e-5)
+
+
+@pytest.mark.parametrize('name', ['entropy', 'piqe'])
+def test_no_reference_batch_scores(name):
+    """Check NR image-only dispatch and per-image results without downloads."""
+    info = pyiqa.get_metric_info(name)
+    assert info['input_type'] == 'image'
+    assert info['supports_batch'] is True
+    assert info['differentiable'] is False
+    metric = pyiqa.create_metric(name, device='cpu')
+    images = torch.rand(2, 3, 64, 64, generator=torch.Generator().manual_seed(1))
+    scores = metric(images).reshape(-1)
+    singles = torch.stack([metric(image[None]).reshape(()) for image in images])
+    torch.testing.assert_close(scores, singles)
