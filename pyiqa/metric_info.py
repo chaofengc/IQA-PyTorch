@@ -61,6 +61,7 @@ _BATCHED_WITH_GRADIENTS = {
     'VIFp',
     'VSI',
     'WaDIQaM',
+    'ZSIQA',
 }
 _BATCHED_WITHOUT_GRADIENTS = {
     'BLIINDS2',
@@ -128,6 +129,7 @@ _NOTES = {
     'QAlign': 'Requires CUDA for the default inference path.',
     'QReAlign': 'Processes each image in the batch separately.',
     'ScoreLens': 'Set domain="koniq" for quality or domain="ava" for aesthetics.',
+    'ZSIQA': 'Sides below 224 are upsampled. Set `distance` to l2, cos, skld, jsd, wsd or swd.',
 }
 
 

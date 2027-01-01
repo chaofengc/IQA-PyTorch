@@ -135,6 +135,24 @@ DEFAULT_CONFIGS = OrderedDict(
             'lower_better': True,
             'score_range': '0, ~1',
         },
+        'zs_iqa': {
+            'metric_opts': {
+                'type': 'ZSIQA',
+                'backbone': 'dinov1',
+            },
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, ~',
+        },
+        'zs_iqa-clip': {
+            'metric_opts': {
+                'type': 'ZSIQA',
+                'backbone': 'clip',
+            },
+            'metric_mode': 'FR',
+            'lower_better': True,
+            'score_range': '0, ~',
+        },
         'ssim': {
             'metric_opts': {
                 'type': 'SSIM',
