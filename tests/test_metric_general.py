@@ -284,6 +284,7 @@ def test_cpu_gpu_consistency(metric_name, device):
     pyiqa.list_models(
         exclude_filters=[
             *CONSISTENCY_AND_GRADIENT_EXCLUSIONS,
+            'scorelens*',  # Inference uses 8-bit image preprocessing.
             'pi',
             'nrqm',
             'bliinds2',  # The predictor selects a discrete score by argmin.

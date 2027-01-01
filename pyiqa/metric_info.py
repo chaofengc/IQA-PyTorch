@@ -71,6 +71,7 @@ _BATCHED_WITHOUT_GRADIENTS = {
     'PI',
     'PIQE',
     'QReAlign',
+    'ScoreLens',
     'SSEQ',
 }
 _SINGLE_IMAGE = {'AFINE', 'Compare2Score', 'MACLIP', 'QAlign'}
@@ -127,6 +128,7 @@ _NOTES = {
     'PIQE': 'Pixel rounding blocks useful input gradients.',
     'QAlign': 'Requires CUDA for the default inference path.',
     'QReAlign': 'Processes each image in the batch separately.',
+    'ScoreLens': 'Set domain="koniq" for quality or domain="ava" for aesthetics.',
     'ZSIQA': 'Sides below 224 are upsampled. Set `distance` to l2, cos, skld, jsd, wsd or swd.',
 }
 

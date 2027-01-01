@@ -28,7 +28,8 @@ class CNNIQA(nn.Module):
         n_kers (int): Number of kernels.
         n1_nodes (int): Number of n1 nodes.
         n2_nodes (int): Number of n2 nodes.
-        pretrained (str | None): Pretrained model key.
+        pretrained (str | bool | None): Checkpoint key or True for KonIQ-10k.
+            False or None disables the default weights.
         pretrained_model_path (str | None): Optional local checkpoint path.
     """
 
@@ -59,6 +60,8 @@ class CNNIQA(nn.Module):
         self.fc3 = nn.Linear(n2_nodes, 1)
         self.dropout = nn.Dropout()
 
+        if isinstance(pretrained, bool):
+            pretrained = 'koniq10k' if pretrained else None
         if pretrained_model_path is None and pretrained is not None:
             pretrained_model_path = default_model_urls[pretrained]
 

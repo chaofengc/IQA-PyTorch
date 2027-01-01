@@ -765,6 +765,34 @@ DEFAULT_CONFIGS = OrderedDict(
             'metric_mode': 'NR',
             'score_range': '~-1, ~0.1',
         },
+        'scorelens': {
+            'metric_opts': {'type': 'ScoreLens', 'domain': 'koniq'},
+            'metric_mode': 'NR',
+            'lower_better': False,
+            'score_range': '1, 10',
+        },
+        'scorelens_iaa': {
+            'metric_opts': {'type': 'ScoreLens', 'domain': 'ava'},
+            'metric_mode': 'NR',
+            'lower_better': False,
+            'score_range': '1, 10',
+        },
+        'scorelens_edge_t': {
+            'metric_opts': {
+                'type': 'ScoreLens',
+                'variant': 'edge_t',
+                'domain': 'koniq',
+            },
+            'metric_mode': 'NR',
+            'lower_better': False,
+            'score_range': '1, 10',
+        },
+        'scorelens_edge_t_iaa': {
+            'metric_opts': {'type': 'ScoreLens', 'variant': 'edge_t', 'domain': 'ava'},
+            'metric_mode': 'NR',
+            'lower_better': False,
+            'score_range': '1, 10',
+        },
         'qalign': {
             'metric_opts': {
                 'type': 'QAlign',
