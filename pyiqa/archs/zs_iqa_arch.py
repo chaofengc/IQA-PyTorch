@@ -250,5 +250,6 @@ class ZSIQA(nn.Module):
         scores = []
         for xb, yb in zip(x.split(self.batch_size), y.split(self.batch_size)):
             feats_x, feats_y = self.encode(torch.cat([xb, yb])).chunk(2)
-            scores.append(self.distance(feats_x, feats_y))
+            # FP16 cannot represent the probability and gradient safeguards.
+            scores.append(self.distance(feats_x.float(), feats_y.float()))
         return torch.cat(scores).view(len(windows), n).mean(dim=0)

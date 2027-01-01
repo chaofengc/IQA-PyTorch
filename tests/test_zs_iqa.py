@@ -60,3 +60,25 @@ def test_invalid_arguments():
     net = ZSIQA(pretrained=False)
     with pytest.raises(ValueError, match='equal size'):
         net(torch.rand(1, 3, 224, 224), torch.rand(1, 3, 224, 240))
+
+
+@pytest.mark.parametrize('name', ['skld', 'jsd', 'wsd'])
+def test_half_precision_features(name, monkeypatch):
+    """FP16 features must give finite scores and gradients, even at equality."""
+    monkeypatch.setattr(
+        'timm.create_model', lambda *args, **kwargs: torch.nn.Identity()
+    )
+    net = ZSIQA(distance=name, pretrained=False)
+
+    def encode(images):
+        # Wide logits force some softmax probabilities to underflow in FP16.
+        return (images[:, :1, :8, :8] * 40).half()
+
+    monkeypatch.setattr(net, 'encode', encode)
+    x = torch.linspace(0, 1, 8).repeat(1, 3, 224, 28)
+    for target in (x, 1 - x):
+        inp = x.clone().requires_grad_()
+        score = net(inp, target)
+        assert torch.isfinite(score).all()
+        score.sum().backward()
+        assert torch.isfinite(inp.grad).all()
