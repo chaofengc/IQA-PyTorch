@@ -111,7 +111,9 @@ def check_resume(opt, resume_iter):
     """
     if opt['path']['resume_state']:
         # get all the networks
-        networks = [key for key in opt.keys() if key.startswith('network_')]
+        networks = [
+            key for key in opt.keys() if key == 'network' or key.startswith('network_')
+        ]
         flag_pretrain = False
         for network in networks:
             if opt['path'].get(f'pretrain_{network}') is not None:
@@ -121,12 +123,12 @@ def check_resume(opt, resume_iter):
         # set pretrained model paths
         for network in networks:
             name = f'pretrain_{network}'
-            basename = network.replace('network_', '')
+            net_label = network.replace('network', 'net', 1)
             if opt['path'].get('ignore_resume_networks') is None or (
                 network not in opt['path']['ignore_resume_networks']
             ):
                 opt['path'][name] = osp.join(
-                    opt['path']['models'], f'net_{basename}_{resume_iter}.pth'
+                    opt['path']['models'], f'{net_label}_{resume_iter}.pth'
                 )
                 print(f'Set {name} to {opt["path"][name]}')
 
