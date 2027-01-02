@@ -84,7 +84,11 @@ class InferenceModel(torch.nn.Module):
 
         self.seed = seed
 
-        self.dummy_param = torch.nn.Parameter(torch.empty(0)).to(self.device)
+        # Follows `.to()` so that inputs are sent to the current device, without adding
+        # a trainable parameter or a state dict entry.
+        self.register_buffer(
+            'dummy_param', torch.empty(0, device=self.device), persistent=False
+        )
         self.eps = 1e-6
 
     def load_weights(self, weights_path, weight_keys='params'):
